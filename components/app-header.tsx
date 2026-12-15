@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentProfile } from "@/lib/supabase/server";
+import { Logo } from "@/components/logo";
 
 export function AppHeader() {
   return (
@@ -8,7 +9,7 @@ export function AppHeader() {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
         <div className="flex items-center gap-6">
           <Link href="/" className="flex items-center gap-2">
-            <span className="text-xl text-gold">♞</span>
+            <Logo className="size-7" />
             <span className="font-display text-xl font-semibold tracking-tight">Bidak</span>
           </Link>
           <nav className="flex items-center gap-1 text-sm">

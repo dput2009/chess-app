@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { LoginPanel } from "./login-panel";
+import { Logo } from "@/components/logo";
 
 export const metadata: Metadata = { title: "Masuk" };
 
@@ -9,9 +10,8 @@ export default function LoginPage() {
     <main className="flex flex-1 items-center justify-center px-5 py-16">
       <div className="w-full max-w-sm">
         <div className="mb-10 text-center">
-          <div className="mx-auto mb-5 grid size-14 place-items-center rounded-2xl border border-line bg-surface text-3xl text-gold">
-            ♞
-          </div>
+          <Logo className="mx-auto mb-5 size-16 drop-shadow-xl" />
+
           <h1 className="font-display text-4xl font-semibold tracking-tight">Bidak</h1>
           <p className="mt-2 text-sm text-muted">Catur online untuk lingkaran kecil kita.</p>
         </div>
