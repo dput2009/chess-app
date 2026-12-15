@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Engine pihak ketiga (stockfish.js, sudah ter-minify)
+    "public/stockfish/**",
   ]),
 ]);
 

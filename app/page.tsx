@@ -38,10 +38,9 @@ const MODES: Mode[] = [
   {
     href: "/ai",
     title: "Lawan komputer",
-    desc: "Stockfish level 1–8, berjalan langsung di browser Anda. Satu-satunya mode dengan undo.",
+    desc: "Stockfish level 1–8, berjalan langsung di browser Anda. Satu-satunya mode dengan ambil kembali.",
     icon: "♜",
-    ready: false,
-    phase: "Fase 4",
+    ready: true,
   },
 ];
 
