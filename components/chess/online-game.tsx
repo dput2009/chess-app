@@ -12,6 +12,7 @@ import { MoveList } from "./move-list";
 import { PlayerBar } from "./player-bar";
 import { createClient } from "@/lib/supabase/client";
 import { useOrigin } from "@/lib/use-origin";
+import { useAwayTime } from "@/lib/use-away-time";
 import { replayPgn } from "@/lib/chess/pgn";
 import { materialInfo } from "@/lib/chess/material";
 import { clockState, formatClock, sideToMove } from "@/lib/chess/clock";
@@ -248,6 +249,8 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
   const material = materialInfo(new Chess(shownFen));
   const turn = sideToMove(game.ply);
   const myTurn = game.status === "active" && myColor === turn && !activeOptimistic;
+  // Fair-play: catat lama aplikasi tidak aktif selama giliran saya
+  const readAwayMs = useAwayTime(myTurn, game.ply);
   const outcome = game.status === "finished" && game.result && game.termination
     ? { result: game.result, termination: game.termination }
     : null;
@@ -262,7 +265,13 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
 
   // --- Kirim langkah --------------------------------------------------------
   async function submitMove(uci: string, basePly: number) {
-    const { data, error } = await callGameMove({ action: "move", game_id: id, uci, expected_ply: basePly });
+    const { data, error } = await callGameMove({
+      action: "move",
+      game_id: id,
+      uci,
+      expected_ply: basePly,
+      blur_ms: readAwayMs(basePly),
+    });
     if (error) {
       let body: { error?: string; game?: GameRow } = {};
       if (error instanceof FunctionsHttpError) body = await error.context.json().catch(() => ({}));
@@ -407,6 +416,11 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
                 </>
               )}
             </span>
+          </p>
+        )}
+        {isPlayer && game.status === "active" && (
+          <p className="px-1 text-xs text-muted">
+            Fair-play: lama aplikasi tidak aktif saat giliran Anda dicatat.
           </p>
         )}
       </section>

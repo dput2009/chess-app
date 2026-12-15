@@ -1,6 +1,6 @@
 // Edge Function: satu-satunya jalur untuk menulis langkah game online.
 // Aksi:
-//   { action: "move", game_id, uci, expected_ply }  → validasi chess.js + jam server
+//   { action: "move", game_id, uci, expected_ply, blur_ms? }  → validasi chess.js + jam server
 //   { action: "claim_timeout", game_id }            → akhiri game bila waktu pihak yang giliran habis
 // Tidak ada aksi takeback/undo — sengaja (aturan game online).
 import { createClient } from "@supabase/supabase-js";
@@ -31,6 +31,7 @@ type Game = {
   white_ms: number;
   black_ms: number;
   last_move_at: string | null;
+  started_at: string | null;
 };
 
 Deno.serve(async (req) => {
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
   }
   const me = claims.sub;
 
-  let body: { action?: string; game_id?: string; uci?: string; expected_ply?: number };
+  let body: { action?: string; game_id?: string; uci?: string; expected_ply?: number; blur_ms?: number };
   try {
     body = await req.json();
   } catch {
@@ -133,6 +134,12 @@ Deno.serve(async (req) => {
   const outcome = boardOutcome(chess);
   if (outcome) chess.setHeader("Result", outcome.result);
 
+  // Fair-play (dilaporkan klien): dibatasi 0 … lama giliran ini menurut server.
+  const turnStart = Date.parse(g.last_move_at ?? g.started_at ?? "");
+  const turnMs = Number.isFinite(turnStart) ? Math.max(0, now - turnStart) : 0;
+  const rawBlur = typeof body.blur_ms === "number" && Number.isFinite(body.blur_ms) ? body.blur_ms : 0;
+  const blurMs = Math.round(Math.min(Math.max(rawBlur, 0), turnMs));
+
   const { data: applied, error: rpcErr } = await admin.rpc("apply_move", {
     p_game_id: g.id,
     p_expected_ply: g.ply,
@@ -147,6 +154,7 @@ Deno.serve(async (req) => {
     p_moved_at: new Date(now).toISOString(),
     p_result: outcome?.result ?? null,
     p_termination: outcome?.termination ?? null,
+    p_blur_ms: blurMs,
   });
   if (rpcErr) return json({ error: "DB_ERROR" }, 500);
   if (!applied) return json({ error: "STALE_STATE" }, 409);
