@@ -1,0 +1,243 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Chess } from "chess.js";
+import { ChessBoardView, type BoardMove } from "./chess-board-view";
+import { MoveList } from "./move-list";
+import { PlayerBar } from "./player-bar";
+import { boardOutcome, describeOutcome, parseUci, type GameOutcome } from "@/lib/chess/status";
+import { materialInfo } from "@/lib/chess/material";
+
+/** Mainkan ulang daftar langkah UCI → instance Chess lengkap dengan riwayat (untuk deteksi 3x ulang). */
+function replay(uci: string[]) {
+  const game = new Chess();
+  const fens = [game.fen()];
+  for (const u of uci) {
+    const m = parseUci(u);
+    if (!m) break;
+    game.move(m);
+    fens.push(game.fen());
+  }
+  return { game, fens };
+}
+
+export function LocalGame() {
+  const [moves, setMoves] = useState<string[]>([]);
+  const [viewPly, setViewPly] = useState<number | null>(null); // null = posisi terkini
+  const [orientation, setOrientation] = useState<"white" | "black">("white");
+  const [autoFlip, setAutoFlip] = useState(false);
+  const [manualOutcome, setManualOutcome] = useState<GameOutcome | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const { game, fens } = useMemo(() => replay(moves), [moves]);
+  const history = useMemo(() => game.history({ verbose: true }), [game]);
+  const sans = history.map((m) => m.san);
+  const outcome = manualOutcome ?? boardOutcome(game);
+  const livePly = moves.length;
+  const shownPly = viewPly ?? livePly;
+  const isLive = shownPly === livePly;
+  const shownFen = fens[shownPly];
+  const shown = useMemo(() => new Chess(shownFen), [shownFen]);
+  const material = materialInfo(shown);
+  const lastMove = shownPly > 0 ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to } : null;
+  const turn = game.turn();
+
+  const onMove = useCallback(
+    ({ from, to, promotion }: BoardMove) => {
+      if (outcome || !isLive) return false;
+      const probe = new Chess(game.fen());
+      try {
+        const m = probe.move({ from, to, promotion });
+        setMoves((prev) => [...prev, m.lan]);
+        if (autoFlip) setOrientation(m.color === "w" ? "black" : "white");
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [autoFlip, game, isLive, outcome],
+  );
+
+  const goTo = useCallback(
+    (ply: number) => {
+      const p = Math.max(0, Math.min(livePly, ply));
+      setViewPly(p === livePly ? null : p);
+    },
+    [livePly],
+  );
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (e.key === "ArrowLeft") goTo(shownPly - 1);
+      if (e.key === "ArrowRight") goTo(shownPly + 1);
+      if (e.key === "ArrowUp") goTo(0);
+      if (e.key === "ArrowDown") goTo(livePly);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goTo, livePly, shownPly]);
+
+  function undo() {
+    setMoves((prev) => prev.slice(0, -1));
+    setManualOutcome(null);
+    setViewPly(null);
+  }
+
+  function newGame() {
+    setMoves([]);
+    setManualOutcome(null);
+    setViewPly(null);
+    setOrientation("white");
+  }
+
+  async function copyPgn() {
+    const g = replay(moves).game;
+    g.setHeader("Event", "Bidak — satu layar");
+    g.setHeader("Date", new Date().toISOString().slice(0, 10).replaceAll("-", "."));
+    g.setHeader("White", "Putih");
+    g.setHeader("Black", "Hitam");
+    g.setHeader("Result", outcome?.result ?? "*");
+    await navigator.clipboard.writeText(g.pgn());
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  const top = orientation === "white" ? "b" : "w";
+  const bottom = top === "w" ? "b" : "w";
+  const bar = (color: "w" | "b") => (
+    <PlayerBar
+      name={color === "w" ? "Putih" : "Hitam"}
+      color={color}
+      captured={material.captured[color]}
+      advantage={color === "w" ? material.diff : -material.diff}
+      active={!outcome && turn === color}
+    />
+  );
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-4 lg:py-6">
+      {/* Kolom papan */}
+      <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
+        {bar(top)}
+        <div className="relative">
+          <ChessBoardView
+            fen={shownFen}
+            orientation={orientation}
+            movableColor={!outcome && isLive ? "both" : null}
+            lastMove={lastMove}
+            onMove={onMove}
+          />
+          {!isLive && (
+            <button
+              type="button"
+              onClick={() => setViewPly(null)}
+              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-ink shadow-lg"
+            >
+              Kembali ke posisi terkini
+            </button>
+          )}
+        </div>
+        {bar(bottom)}
+      </section>
+
+      {/* Panel kanan */}
+      <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
+        <div className="border-b border-line px-4 py-3">
+          <h1 className="font-semibold">Satu layar</h1>
+          <p className="text-xs text-muted">Dua pemain bergantian di perangkat ini</p>
+        </div>
+
+        {outcome && (
+          <div className="border-b border-line bg-gold/10 px-4 py-3">
+            <div className="text-xs uppercase tracking-wider text-gold">Permainan selesai · {outcome.result}</div>
+            <div className="mt-0.5 font-medium">{describeOutcome(outcome)}</div>
+          </div>
+        )}
+
+        <div className="min-h-40 flex-1 overflow-y-auto py-2">
+          <MoveList sans={sans} viewPly={shownPly} onSelectPly={goTo} />
+        </div>
+
+        <div className="grid grid-cols-4 gap-1 border-t border-line p-2">
+          <NavBtn label="Awal" onClick={() => goTo(0)} disabled={shownPly === 0}>⏮</NavBtn>
+          <NavBtn label="Sebelumnya" onClick={() => goTo(shownPly - 1)} disabled={shownPly === 0}>◀</NavBtn>
+          <NavBtn label="Berikutnya" onClick={() => goTo(shownPly + 1)} disabled={isLive}>▶</NavBtn>
+          <NavBtn label="Terkini" onClick={() => goTo(livePly)} disabled={isLive}>⏭</NavBtn>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 border-t border-line p-3 text-sm">
+          <ActionBtn onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>⇅ Balik papan</ActionBtn>
+          <ActionBtn onClick={() => setAutoFlip((v) => !v)} pressed={autoFlip}>
+            ⟳ Putar otomatis
+          </ActionBtn>
+          <ActionBtn onClick={undo} disabled={moves.length === 0}>↶ Batal langkah</ActionBtn>
+          <ActionBtn onClick={copyPgn} disabled={moves.length === 0}>{copied ? "✓ Tersalin" : "⧉ Salin PGN"}</ActionBtn>
+          <ActionBtn
+            onClick={() => setManualOutcome({ result: "1/2-1/2", termination: "agreement" })}
+            disabled={Boolean(outcome) || moves.length < 2}
+          >
+            ½ Sepakat remis
+          </ActionBtn>
+          <ActionBtn
+            onClick={() => setManualOutcome({ result: turn === "w" ? "0-1" : "1-0", termination: "resign" })}
+            disabled={Boolean(outcome)}
+            danger
+          >
+            ⚑ {turn === "w" ? "Putih" : "Hitam"} menyerah
+          </ActionBtn>
+          <button
+            type="button"
+            onClick={newGame}
+            className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink transition hover:bg-gold-strong"
+          >
+            Permainan baru
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function NavBtn({ children, label, onClick, disabled }: { children: React.ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="rounded-lg py-2 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}
+
+function ActionBtn({
+  children,
+  onClick,
+  disabled,
+  pressed,
+  danger,
+}: {
+  children: React.ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={pressed}
+      className={`rounded-xl border px-3 py-2 text-left transition disabled:opacity-40 ${
+        pressed ? "border-gold/60 bg-gold/10 text-gold-strong" : "border-line bg-surface-2 hover:border-muted"
+      } ${danger ? "hover:border-danger/60 hover:text-danger" : ""}`}
+    >
+      {children}
+    </button>
+  );
+}

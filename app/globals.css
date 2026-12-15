@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #0f1115;
+  --surface: #171a21;
+  --surface-2: #1e222b;
+  --line: #2a303c;
+  --text: #ebe7e0;
+  --muted: #9aa1ad;
+  --gold: #e0a84f;
+  --gold-strong: #f0bd62;
+  --danger: #e5604d;
+  --ok: #6cc08b;
+
+  /* Papan */
+  --sq-light: #e8e1d4;
+  --sq-dark: #8a95a6;
+}
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-gold: var(--gold);
+  --color-gold-strong: var(--gold-strong);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-fraunces);
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(224, 168, 79, 0.08), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgba(138, 149, 166, 0.10), transparent 60%),
+    var(--ink);
+  color: var(--text);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
