@@ -143,7 +143,7 @@ export function LocalGame() {
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-4 lg:py-6">
+    <div className="mx-auto grid w-full max-w-6xl gap-3 px-2 py-2 sm:px-3 sm:py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
       {/* Kolom papan */}
       <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
         {bar(top)}
@@ -195,7 +195,11 @@ export function LocalGame() {
           </div>
         )}
 
-        <div className="min-h-40 flex-1 overflow-y-auto py-2">
+        {/* HP: strip horizontal ringkas; desktop: daftar vertikal */}
+        <div className="border-b border-line lg:hidden">
+          <MoveList variant="strip" sans={sans} viewPly={shownPly} onSelectPly={goTo} />
+        </div>
+        <div className="hidden min-h-40 flex-1 overflow-y-auto py-2 lg:block">
           <MoveList sans={sans} viewPly={shownPly} onSelectPly={goTo} />
         </div>
 
@@ -248,7 +252,7 @@ function NavBtn({ children, label, onClick, disabled }: { children: React.ReactN
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="rounded-lg py-2 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30"
+      className="rounded-lg py-3 text-lg text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30 lg:py-2 lg:text-base"
     >
       {children}
     </button>
@@ -276,7 +280,7 @@ function ActionBtn({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
-      className={`rounded-xl border px-3 py-2 text-left transition disabled:opacity-40 ${wide ? "col-span-2" : ""} ${
+      className={`rounded-xl border px-3 py-3 text-left transition lg:py-2 disabled:opacity-40 ${wide ? "col-span-2" : ""} ${
         pressed ? "border-gold/60 bg-gold/10 text-gold-strong" : "border-line bg-surface-2 hover:border-muted"
       } ${danger ? "hover:border-danger/60 hover:text-danger" : ""}`}
     >

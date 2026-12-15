@@ -44,9 +44,16 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: userData, error: userErr } = await admin.auth.getUser(token);
-  if (userErr || !userData?.user) return json({ error: "UNAUTHORIZED" }, 401);
-  const me = userData.user.id;
+  // Verifikasi tanda tangan JWT (ES256) secara lokal via JWKS — cepat, tanpa panggilan ke Auth.
+  // Sengaja tidak memakai getUser(): getUser menolak token bila sesi dicabut dari perangkat lain,
+  // padahal token masih sah dan pemiliknya sedang bermain.
+  const { data: claimsData, error: claimsErr } = await admin.auth.getClaims(token);
+  const claims = claimsData?.claims;
+  if (claimsErr || !claims?.sub || claims.role !== "authenticated") {
+    console.warn("auth_failed", claimsErr?.message ?? "no sub/role", token.slice(0, 3));
+    return json({ error: "UNAUTHORIZED" }, 401);
+  }
+  const me = claims.sub;
 
   let body: { action?: string; game_id?: string; uci?: string; expected_ply?: number };
   try {

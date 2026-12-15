@@ -47,6 +47,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
   const [live, setLive] = useState<"connecting" | "online" | "offline">("connecting");
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [sessionLost, setSessionLost] = useState(false);
   const claimedPly = useRef<number | null>(null);
 
   const id = game.id;
@@ -62,6 +63,39 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
     const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", id).maybeSingle();
     if (data) setGame((prev) => newerGame(prev, data as GameRow));
   }, [id, supabase]);
+
+  // --- Sesi login -------------------------------------------------------------
+  // Sesi bisa dicabut dari luar (keluar di perangkat lain, token kedaluwarsa saat HP tidur).
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") setSessionLost(true);
+    });
+    return () => data.subscription.unsubscribe();
+  }, [supabase]);
+
+  /** Panggil Edge Function game-move; bila 401, segarkan sesi lalu coba sekali lagi. */
+  const callGameMove = useCallback(
+    async (body: Record<string, unknown>) => {
+      const invoke = (token?: string) =>
+        supabase.functions.invoke("game-move", {
+          body,
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+      const is401 = (e: unknown) => e instanceof FunctionsHttpError && e.context.status === 401;
+
+      let res = await invoke();
+      if (!is401(res.error)) return res;
+      const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
+      if (refreshErr || !refreshed.session) {
+        setSessionLost(true);
+        return res;
+      }
+      res = await invoke(refreshed.session.access_token);
+      if (is401(res.error)) setSessionLost(true);
+      return res;
+    },
+    [supabase],
+  );
 
   // --- Sinkronisasi jam perangkat dengan server -----------------------------
   useEffect(() => {
@@ -158,10 +192,10 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
     const remaining = clocks.running === "w" ? clocks.whiteMs : clocks.blackMs;
     if (remaining > -300 || claimedPly.current === game.ply) return; // toleransi latensi kecil
     claimedPly.current = game.ply;
-    void supabase.functions
-      .invoke("game-move", { body: { action: "claim_timeout", game_id: id } })
-      .then(({ data }) => data?.game && setGame((prev) => newerGame(prev, data.game as GameRow)));
-  }, [clocks.blackMs, clocks.running, clocks.whiteMs, game.ply, id, isPlayer, supabase]);
+    void callGameMove({ action: "claim_timeout", game_id: id }).then(
+      ({ data }) => data?.game && setGame((prev) => newerGame(prev, data.game as GameRow)),
+    );
+  }, [callGameMove, clocks.blackMs, clocks.running, clocks.whiteMs, game.ply, id, isPlayer]);
 
   // --- Posisi & riwayat ------------------------------------------------------
   const parsed = useMemo((): { fens: string[]; history: Move[] } => {
@@ -201,9 +235,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
 
   // --- Kirim langkah --------------------------------------------------------
   async function submitMove(uci: string, basePly: number) {
-    const { data, error } = await supabase.functions.invoke("game-move", {
-      body: { action: "move", game_id: id, uci, expected_ply: basePly },
-    });
+    const { data, error } = await callGameMove({ action: "move", game_id: id, uci, expected_ply: basePly });
     if (error) {
       let body: { error?: string; game?: GameRow } = {};
       if (error instanceof FunctionsHttpError) body = await error.context.json().catch(() => ({}));
@@ -296,8 +328,18 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
   const iOfferedDraw = game.draw_offer_by === me;
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-4 lg:py-6">
+    <div className="mx-auto grid w-full max-w-6xl gap-3 px-2 py-2 sm:px-3 sm:py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
       <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
+        {sessionLost && (
+          <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-danger/50 bg-danger/10 px-3 py-2.5 text-sm">
+            <span className="flex-1">
+              Sesi login Anda berakhir (mungkin Anda menekan Keluar di perangkat lain). Langkah tidak bisa dikirim.
+            </span>
+            <a href={`/login?next=/game/${id}`} className="shrink-0 rounded-lg bg-gold px-3 py-2 font-medium text-ink">
+              Masuk lagi
+            </a>
+          </div>
+        )}
         {bar(top)}
         <div className="relative">
           <ChessBoardView
@@ -323,6 +365,15 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
           )}
         </div>
         {bar(bottom)}
+        {game.status === "active" && game.ply < 2 && (
+          <p className="flex items-center gap-2 rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm">
+            <span aria-hidden>⏱</span>
+            <span>
+              Jam belum berjalan — mulai setelah Putih dan Hitam masing-masing melangkah sekali.{" "}
+              <b>{turn === "w" ? "Giliran Putih." : "Giliran Hitam."}</b>
+            </span>
+          </p>
+        )}
       </section>
 
       <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
@@ -353,9 +404,9 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
                 readOnly
                 value={inviteUrl}
                 onFocus={(e) => e.currentTarget.select()}
-                className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2 font-mono text-xs"
+                className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2.5 font-mono text-base sm:py-2 sm:text-xs"
               />
-              <button type="button" onClick={copyInvite} className="shrink-0 rounded-lg bg-gold px-3 text-sm font-medium text-ink">
+              <button type="button" onClick={copyInvite} className="min-h-11 shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-ink sm:min-h-0 sm:px-3">
                 {copied ? "✓" : "Salin"}
               </button>
             </div>
@@ -363,7 +414,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
               href={`https://wa.me/?text=${encodeURIComponent(`Ayo main catur di Bidak (${timeControlLabel(game.base_ms, game.inc_ms)}): ${inviteUrl}`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="block rounded-lg border border-line bg-surface-2 px-3 py-2 text-center text-sm transition hover:border-ok/60"
+              className="block rounded-lg border border-line bg-surface-2 px-3 py-3 text-center text-sm transition hover:border-ok/60 sm:py-2"
             >
               Kirim lewat WhatsApp
             </a>
@@ -415,16 +466,20 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
         {game.status === "active" && opponentOfferedDraw && (
           <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3 text-sm">
             <span className="flex-1">Lawan menawarkan remis</span>
-            <button type="button" disabled={busy} onClick={() => void rpc("offer_draw", { p_game_id: id })} className="rounded-lg bg-ok px-3 py-1.5 font-medium text-ink">
+            <button type="button" disabled={busy} onClick={() => void rpc("offer_draw", { p_game_id: id })} className="rounded-lg bg-ok px-4 py-2.5 font-medium text-ink sm:px-3 sm:py-1.5">
               Terima
             </button>
-            <button type="button" disabled={busy} onClick={() => void rpc("decline_draw", { p_game_id: id })} className="rounded-lg border border-line px-3 py-1.5">
+            <button type="button" disabled={busy} onClick={() => void rpc("decline_draw", { p_game_id: id })} className="rounded-lg border border-line px-4 py-2.5 sm:px-3 sm:py-1.5">
               Tolak
             </button>
           </div>
         )}
 
-        <div className="min-h-40 flex-1 overflow-y-auto py-2">
+        {/* HP: strip horizontal ringkas; desktop: daftar vertikal */}
+        <div className="border-b border-line lg:hidden">
+          <MoveList variant="strip" sans={history.map((m) => m.san)} viewPly={shownPly} onSelectPly={goTo} />
+        </div>
+        <div className="hidden min-h-40 flex-1 overflow-y-auto py-2 lg:block">
           <MoveList sans={history.map((m) => m.san)} viewPly={shownPly} onSelectPly={goTo} />
         </div>
 
@@ -444,7 +499,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
               title={label}
               onClick={() => goTo(target)}
               disabled={disabled}
-              className="rounded-lg py-2 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30"
+              className="rounded-lg py-3 text-lg text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30 lg:py-2 lg:text-base"
             >
               {icon}
             </button>
@@ -484,11 +539,11 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
                     setConfirmResign(false);
                     void rpc("resign_game", { p_game_id: id });
                   }}
-                  className="rounded-lg bg-danger px-3 py-1.5 font-medium text-white"
+                  className="rounded-lg bg-danger px-4 py-2.5 font-medium text-white sm:px-3 sm:py-1.5"
                 >
                   Ya
                 </button>
-                <button type="button" onClick={() => setConfirmResign(false)} className="rounded-lg border border-line px-3 py-1.5">
+                <button type="button" onClick={() => setConfirmResign(false)} className="rounded-lg border border-line px-4 py-2.5 sm:px-3 sm:py-1.5">
                   Tidak
                 </button>
               </div>
@@ -517,7 +572,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
   );
 }
 
-const btn = "rounded-xl border border-line bg-surface-2 px-3 py-2 text-left transition hover:border-muted disabled:opacity-40";
+const btn = "rounded-xl border border-line bg-surface-2 px-3 py-3 text-left transition hover:border-muted disabled:opacity-40 lg:py-2";
 
 function RematchButton({
   rematch,

@@ -6,17 +6,17 @@ import { Logo } from "@/components/logo";
 export function AppHeader() {
   return (
     <header className="border-b border-line/70 bg-ink/60 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <div className="flex items-center gap-6">
-          <Link href="/" className="flex items-center gap-2">
-            <Logo className="size-7" />
-            <span className="font-display text-xl font-semibold tracking-tight">Bidak</span>
+      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-3 sm:px-4">
+        <div className="flex items-center gap-3 sm:gap-6">
+          <Link href="/" className="flex items-center gap-2" aria-label="Bidak — beranda">
+            <Logo className="size-8 sm:size-7" />
+            <span className="hidden font-display text-xl font-semibold tracking-tight sm:inline">Bidak</span>
           </Link>
           <nav className="flex items-center gap-1 text-sm">
-            <Link href="/" className="rounded-lg px-2.5 py-1.5 text-muted transition hover:bg-surface hover:text-text">
+            <Link href="/" className="rounded-lg px-3 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:px-2.5 sm:py-1.5">
               Main
             </Link>
-            <Link href="/history" className="rounded-lg px-2.5 py-1.5 text-muted transition hover:bg-surface hover:text-text">
+            <Link href="/history" className="rounded-lg px-3 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:px-2.5 sm:py-1.5">
               Riwayat
             </Link>
           </nav>
@@ -50,7 +50,7 @@ async function UserMenu() {
         </div>
       )}
       <form action="/auth/signout" method="post">
-        <button className="rounded-lg px-2 py-1 text-xs text-muted transition hover:bg-surface hover:text-text">
+        <button className="rounded-lg px-2.5 py-2.5 text-xs text-muted transition hover:bg-surface hover:text-text sm:px-2 sm:py-1">
           Keluar
         </button>
       </form>

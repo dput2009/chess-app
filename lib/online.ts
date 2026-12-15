@@ -74,7 +74,7 @@ const ERRORS: Record<string, string> = {
   ILLEGAL_MOVE: "Langkah tidak sah.",
   TIME_OUT: "Waktu Anda habis.",
   NOT_EXPIRED: "Waktu lawan belum habis.",
-  UNAUTHORIZED: "Sesi login habis. Silakan muat ulang halaman.",
+  UNAUTHORIZED: "Sesi login berakhir. Silakan masuk lagi.",
 };
 
 /** Ubah kode error RPC/Edge Function menjadi pesan untuk pengguna. */

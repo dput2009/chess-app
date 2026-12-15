@@ -7,18 +7,59 @@ interface Props {
   /** Ply yang sedang ditampilkan (0 = posisi awal). */
   viewPly: number;
   onSelectPly: (ply: number) => void;
+  /** "strip" = satu baris geser horizontal (untuk HP). */
+  variant?: "list" | "strip";
 }
 
 /** Daftar langkah berpasangan (1. e4 e5) dengan sorotan langkah yang sedang dilihat. */
-export function MoveList({ sans, viewPly, onSelectPly }: Props) {
+export function MoveList({ sans, viewPly, onSelectPly, variant = "list" }: Props) {
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const stripRef = useRef<HTMLOListElement | null>(null);
 
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest" });
-  }, [viewPly]);
+    const el = activeRef.current;
+    if (!el) return;
+    if (variant === "strip") {
+      // Geser strip saja, jangan menggulir seluruh halaman.
+      const strip = stripRef.current;
+      if (strip) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
+    } else {
+      el.scrollIntoView({ block: "nearest" });
+    }
+  }, [viewPly, variant, sans.length]);
 
   if (sans.length === 0) {
-    return <p className="px-3 py-6 text-center text-sm text-muted">Belum ada langkah.</p>;
+    return (
+      <p className={`text-center text-sm text-muted ${variant === "strip" ? "px-3 py-2.5" : "px-3 py-6"}`}>
+        Belum ada langkah.
+      </p>
+    );
+  }
+
+  if (variant === "strip") {
+    return (
+      <ol ref={stripRef} className="relative flex items-center gap-0.5 overflow-x-auto px-2 py-1.5 text-sm [scrollbar-width:none]">
+        {sans.map((san, i) => {
+          const ply = i + 1;
+          const active = ply === viewPly;
+          return (
+            <li key={ply} className="flex shrink-0 items-center">
+              {i % 2 === 0 && <span className="pl-1.5 pr-0.5 font-mono text-xs text-muted tabular">{i / 2 + 1}.</span>}
+              <button
+                type="button"
+                ref={active ? activeRef : undefined}
+                onClick={() => onSelectPly(ply)}
+                className={`min-h-9 rounded-md px-2 font-mono transition ${
+                  active ? "bg-gold/25 text-gold-strong" : "active:bg-surface-2"
+                }`}
+              >
+                {san}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    );
   }
 
   const rows = [];

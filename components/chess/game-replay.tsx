@@ -75,7 +75,7 @@ export function GameReplay(props: Props) {
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-4 lg:py-6">
+    <div className="mx-auto grid w-full max-w-6xl gap-3 px-2 py-2 sm:px-3 sm:py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
       <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
         {bar(top)}
         <ChessBoardView
@@ -104,7 +104,11 @@ export function GameReplay(props: Props) {
               : "Tidak selesai"}
           </div>
         </div>
-        <div className="min-h-40 flex-1 overflow-y-auto py-2">
+        {/* HP: strip horizontal ringkas; desktop: daftar vertikal */}
+        <div className="border-b border-line lg:hidden">
+          <MoveList variant="strip" sans={parsed.history.map((m) => m.san)} viewPly={ply} onSelectPly={goTo} />
+        </div>
+        <div className="hidden min-h-40 flex-1 overflow-y-auto py-2 lg:block">
           <MoveList sans={parsed.history.map((m) => m.san)} viewPly={ply} onSelectPly={goTo} />
         </div>
         <div className="grid grid-cols-4 gap-1 border-t border-line p-2">
@@ -121,7 +125,7 @@ export function GameReplay(props: Props) {
               title={label as string}
               onClick={() => goTo(target as number)}
               disabled={disabled as boolean}
-              className="rounded-lg py-2 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30"
+              className="rounded-lg py-3 text-lg text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30 lg:py-2 lg:text-base"
             >
               {icon}
             </button>
@@ -131,14 +135,14 @@ export function GameReplay(props: Props) {
           <button
             type="button"
             onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}
-            className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-left transition hover:border-muted"
+            className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-left lg:py-2 transition hover:border-muted"
           >
             ⇅ Balik papan
           </button>
           <button
             type="button"
             onClick={copyPgn}
-            className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-left transition hover:border-muted"
+            className="rounded-xl border border-line bg-surface-2 px-3 py-3 text-left lg:py-2 transition hover:border-muted"
           >
             {copied ? "✓ Tersalin" : "⧉ Salin PGN"}
           </button>
