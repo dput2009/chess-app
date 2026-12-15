@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
+import { ActiveGames } from "@/components/active-games";
 
 type Mode = {
   href: string;
@@ -21,10 +23,9 @@ const MODES: Mode[] = [
   {
     href: "/challenge",
     title: "Tantang teman",
-    desc: "Buat tautan undangan dengan jam catur 5+3, 10+5, 15+10, atau 30+0.",
+    desc: "Buat tautan undangan dengan jam catur 3+2 sampai 30+0. Tanpa undo.",
     icon: "♞",
-    ready: false,
-    phase: "Fase 2",
+    ready: true,
   },
   {
     href: "/league",
@@ -55,6 +56,10 @@ export default function LobbyPage() {
             Pilih mode permainan. Mode yang masih berlabel fase sedang dibangun.
           </p>
         </section>
+
+        <Suspense fallback={null}>
+          <ActiveGames />
+        </Suspense>
 
         <section className="grid gap-4 sm:grid-cols-2">
           {MODES.map((m) =>

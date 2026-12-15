@@ -1,0 +1,551 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Chess, type Move } from "chess.js";
+import { FunctionsHttpError } from "@supabase/supabase-js";
+import { ChessBoardView, type BoardMove } from "./chess-board-view";
+import { ChessClock } from "./chess-clock";
+import { MoveList } from "./move-list";
+import { PlayerBar } from "./player-bar";
+import { createClient } from "@/lib/supabase/client";
+import { replayPgn } from "@/lib/chess/pgn";
+import { materialInfo } from "@/lib/chess/material";
+import { clockState, sideToMove } from "@/lib/chess/clock";
+import { describeOutcome } from "@/lib/chess/status";
+import {
+  GAME_COLUMNS,
+  friendlyError,
+  newerGame,
+  timeControlLabel,
+  type GameRow,
+  type PlayerInfo,
+} from "@/lib/online";
+
+interface Props {
+  initial: GameRow;
+  me: string;
+  players: Record<string, PlayerInfo>;
+}
+
+type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
+
+export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+  const [game, setGame] = useState<GameRow>(initial);
+  const [players, setPlayers] = useState(initialPlayers);
+  const [rematch, setRematch] = useState<GameRow | null>(null);
+  const [optimistic, setOptimistic] = useState<Optimistic>(null);
+  const [offset, setOffset] = useState(0); // jam server − jam perangkat
+  const [now, setNow] = useState(() => Date.now());
+  const [toast, setToast] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [viewPly, setViewPly] = useState<number | null>(null);
+  const [live, setLive] = useState<"connecting" | "online" | "offline">("connecting");
+  const [flipped, setFlipped] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const claimedPly = useRef<number | null>(null);
+
+  const id = game.id;
+  const myColor: "w" | "b" | null = game.white_id === me ? "w" : game.black_id === me ? "b" : null;
+  const isPlayer = myColor !== null;
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3500);
+  }, []);
+
+  const refetch = useCallback(async () => {
+    const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", id).maybeSingle();
+    if (data) setGame((prev) => newerGame(prev, data as GameRow));
+  }, [id, supabase]);
+
+  // --- Sinkronisasi jam perangkat dengan server -----------------------------
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const t0 = Date.now();
+        const res = await fetch("/api/time", { cache: "no-store" });
+        const { now: server } = (await res.json()) as { now: number };
+        const t1 = Date.now();
+        if (!cancelled) setOffset(server - (t0 + t1) / 2);
+      } catch {
+        /* tetap pakai jam perangkat */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // --- Realtime: perubahan game ini + rematch -------------------------------
+  useEffect(() => {
+    const channel = supabase
+      .channel(`game:${id}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "games", filter: `id=eq.${id}` }, (p) =>
+        setGame((prev) => newerGame(prev, p.new as GameRow)),
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "games", filter: `rematch_of=eq.${id}` }, (p) =>
+        setRematch(p.new as GameRow),
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setLive("online");
+          void refetch(); // tangkap perubahan yang terlewat saat menyambung
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setLive("offline");
+        }
+      });
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refetch();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      void supabase.removeChannel(channel);
+    };
+  }, [id, refetch, supabase]);
+
+  // Rematch yang sudah ada (mis. setelah muat ulang halaman)
+  useEffect(() => {
+    if (game.status !== "finished") return;
+    void supabase
+      .from("games")
+      .select(GAME_COLUMNS)
+      .eq("rematch_of", id)
+      .maybeSingle()
+      .then(({ data }) => data && setRematch(data as GameRow));
+  }, [game.status, id, supabase]);
+
+  // Pindah otomatis ke game rematch setelah diterima kedua pihak
+  useEffect(() => {
+    if (rematch?.status === "active" && (rematch.white_id === me || rematch.black_id === me)) {
+      router.push(`/game/${rematch.id}`);
+    }
+  }, [me, rematch, router]);
+
+  // Muat profil pemain yang baru bergabung
+  useEffect(() => {
+    const missing = [game.white_id, game.black_id].filter((p): p is string => Boolean(p) && !players[p!]);
+    if (missing.length === 0) return;
+    void supabase
+      .from("profiles")
+      .select("id, display_name, username, avatar_url")
+      .in("id", missing)
+      .then(({ data }) => {
+        if (data) setPlayers((prev) => ({ ...prev, ...Object.fromEntries(data.map((p) => [p.id, p as PlayerInfo])) }));
+      });
+  }, [game.black_id, game.white_id, players, supabase]);
+
+  // --- Detak jam (hanya saat jam berjalan) ----------------------------------
+  const running = game.status === "active" && game.ply >= 2 && Boolean(game.last_move_at);
+  useEffect(() => {
+    if (!running) return;
+    const t = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(t);
+  }, [running]);
+
+  const clocks = clockState(game, now + offset);
+
+  // Klaim waktu habis ke server (server yang memutuskan)
+  useEffect(() => {
+    if (!isPlayer || !clocks.running) return;
+    const remaining = clocks.running === "w" ? clocks.whiteMs : clocks.blackMs;
+    if (remaining > -300 || claimedPly.current === game.ply) return; // toleransi latensi kecil
+    claimedPly.current = game.ply;
+    void supabase.functions
+      .invoke("game-move", { body: { action: "claim_timeout", game_id: id } })
+      .then(({ data }) => data?.game && setGame((prev) => newerGame(prev, data.game as GameRow)));
+  }, [clocks.blackMs, clocks.running, clocks.whiteMs, game.ply, id, isPlayer, supabase]);
+
+  // --- Posisi & riwayat ------------------------------------------------------
+  const parsed = useMemo((): { fens: string[]; history: Move[] } => {
+    if (!game.pgn) return { fens: [game.fen], history: [] };
+    try {
+      const r = replayPgn(game.pgn);
+      return { fens: r.fens, history: r.history };
+    } catch {
+      return { fens: [game.fen], history: [] };
+    }
+  }, [game.fen, game.pgn]);
+  const history = parsed.history;
+  const livePly = history.length;
+  const activeOptimistic = optimistic && optimistic.basePly === game.ply ? optimistic : null;
+  const shownPly = viewPly ?? livePly;
+  const isLiveView = shownPly === livePly;
+  const shownFen = isLiveView ? (activeOptimistic?.fen ?? game.fen) : parsed.fens[shownPly];
+  const lastMove = isLiveView && activeOptimistic
+    ? { from: activeOptimistic.from, to: activeOptimistic.to }
+    : shownPly > 0
+      ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to }
+      : null;
+  const material = materialInfo(new Chess(shownFen));
+  const turn = sideToMove(game.ply);
+  const myTurn = game.status === "active" && myColor === turn && !activeOptimistic;
+  const outcome = game.status === "finished" && game.result && game.termination
+    ? { result: game.result, termination: game.termination }
+    : null;
+
+  const goTo = useCallback(
+    (p: number) => {
+      const c = Math.max(0, Math.min(livePly, p));
+      setViewPly(c === livePly ? null : c);
+    },
+    [livePly],
+  );
+
+  // --- Kirim langkah --------------------------------------------------------
+  async function submitMove(uci: string, basePly: number) {
+    const { data, error } = await supabase.functions.invoke("game-move", {
+      body: { action: "move", game_id: id, uci, expected_ply: basePly },
+    });
+    if (error) {
+      let body: { error?: string; game?: GameRow } = {};
+      if (error instanceof FunctionsHttpError) body = await error.context.json().catch(() => ({}));
+      setOptimistic(null);
+      if (body.game) setGame((prev) => newerGame(prev, body.game!));
+      else void refetch();
+      showToast(friendlyError(body.error ?? error.message));
+      return;
+    }
+    if (data?.game) setGame((prev) => newerGame(prev, data.game as GameRow));
+  }
+
+  const onMove = ({ from, to, promotion }: BoardMove) => {
+    if (!myTurn || !isLiveView) return false;
+    const probe = new Chess(game.fen);
+    try {
+      const m = probe.move({ from, to, promotion });
+      setOptimistic({ basePly: game.ply, fen: probe.fen(), from, to });
+      void submitMove(m.lan, game.ply);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // --- Aksi RPC -------------------------------------------------------------
+  async function rpc(fn: string, args: Record<string, unknown>) {
+    setBusy(true);
+    const { data, error } = await supabase.rpc(fn, args);
+    setBusy(false);
+    if (error) showToast(friendlyError(error.message));
+    else void refetch();
+    return error ? null : data;
+  }
+
+  async function doRematch() {
+    const newId = await rpc("create_rematch", { p_game_id: id });
+    if (typeof newId === "string") {
+      const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", newId).maybeSingle();
+      if (data) setRematch(data as GameRow);
+    }
+  }
+
+  async function joinAsOpponent() {
+    if (!game.invite_code) return;
+    await rpc("join_challenge", { p_code: game.invite_code });
+  }
+
+  const inviteUrl =
+    typeof window !== "undefined" && game.invite_code ? `${window.location.origin}/join/${game.invite_code}` : "";
+
+  async function copyInvite() {
+    await navigator.clipboard.writeText(inviteUrl);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1500);
+  }
+
+  // --- Tampilan --------------------------------------------------------------
+  const orientation: "white" | "black" = (myColor === "b") !== flipped ? "black" : "white";
+  const top = orientation === "white" ? "b" : "w";
+  const bottom = top === "w" ? "b" : "w";
+  const nameOf = (c: "w" | "b") => {
+    const pid = c === "w" ? game.white_id : game.black_id;
+    if (!pid) return "Menunggu lawan…";
+    const p = players[pid];
+    return (p?.display_name ?? "Pemain") + (pid === me ? " (Anda)" : "");
+  };
+  const bar = (c: "w" | "b") => (
+    <PlayerBar
+      name={nameOf(c)}
+      subtitle={(() => {
+        const pid = c === "w" ? game.white_id : game.black_id;
+        return pid && players[pid] ? `@${players[pid].username}` : undefined;
+      })()}
+      color={c}
+      captured={material.captured[c]}
+      advantage={c === "w" ? material.diff : -material.diff}
+      active={game.status === "active" && turn === c}
+      clock={
+        <ChessClock
+          ms={c === "w" ? clocks.whiteMs : clocks.blackMs}
+          running={clocks.running === c}
+          show={game.status !== "waiting"}
+        />
+      }
+    />
+  );
+
+  const opponentOfferedDraw = Boolean(game.draw_offer_by) && game.draw_offer_by !== me && isPlayer;
+  const iOfferedDraw = game.draw_offer_by === me;
+
+  return (
+    <div className="mx-auto grid w-full max-w-6xl gap-6 px-3 py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-4 lg:py-6">
+      <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
+        {bar(top)}
+        <div className="relative">
+          <ChessBoardView
+            fen={shownFen}
+            orientation={orientation}
+            movableColor={myTurn && isLiveView ? myColor : null}
+            lastMove={lastMove}
+            onMove={onMove}
+          />
+          {!isLiveView && (
+            <button
+              type="button"
+              onClick={() => setViewPly(null)}
+              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-ink shadow-lg"
+            >
+              Kembali ke posisi terkini
+            </button>
+          )}
+          {toast && (
+            <div role="status" className="absolute top-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-ink/90 px-4 py-2 text-sm shadow-lg ring-1 ring-line">
+              {toast}
+            </div>
+          )}
+        </div>
+        {bar(bottom)}
+      </section>
+
+      <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+          <div>
+            <h1 className="font-semibold">
+              {game.league_fixture_id ? "Liga" : "Tantang teman"} · {timeControlLabel(game.base_ms, game.inc_ms)}
+            </h1>
+            <p className="text-xs text-muted">
+              {game.status === "waiting" && "Menunggu lawan menerima tantangan"}
+              {game.status === "active" && (game.ply < 2 ? "Jam berjalan setelah kedua pemain melangkah" : myTurn ? "Giliran Anda" : isPlayer ? "Giliran lawan" : "Sedang berlangsung")}
+              {game.status === "finished" && "Permainan selesai"}
+              {game.status === "aborted" && "Permainan dibatalkan"}
+            </p>
+          </div>
+          <span
+            title={live === "online" ? "Tersambung realtime" : "Menyambungkan…"}
+            className={`mt-1.5 size-2.5 shrink-0 rounded-full ${live === "online" ? "bg-ok" : live === "offline" ? "bg-danger" : "animate-pulse bg-gold"}`}
+          />
+        </div>
+
+        {/* Menunggu lawan: bagikan undangan */}
+        {game.status === "waiting" && isPlayer && (
+          <div className="space-y-3 border-b border-line p-4">
+            <p className="text-sm text-muted">Bagikan tautan ini ke teman Anda:</p>
+            <div className="flex gap-2">
+              <input
+                readOnly
+                value={inviteUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2 font-mono text-xs"
+              />
+              <button type="button" onClick={copyInvite} className="shrink-0 rounded-lg bg-gold px-3 text-sm font-medium text-ink">
+                {copied ? "✓" : "Salin"}
+              </button>
+            </div>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`Ayo main catur di Bidak (${timeControlLabel(game.base_ms, game.inc_ms)}): ${inviteUrl}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded-lg border border-line bg-surface-2 px-3 py-2 text-center text-sm transition hover:border-ok/60"
+            >
+              Kirim lewat WhatsApp
+            </a>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void rpc("abort_game", { p_game_id: id })}
+              className="w-full rounded-lg px-3 py-2 text-sm text-muted transition hover:bg-surface-2 hover:text-danger"
+            >
+              Batalkan tantangan
+            </button>
+          </div>
+        )}
+        {game.status === "waiting" && !isPlayer && (
+          <div className="border-b border-line p-4">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={joinAsOpponent}
+              className="w-full rounded-xl bg-gold px-3 py-2.5 font-medium text-ink"
+            >
+              Terima tantangan
+            </button>
+          </div>
+        )}
+
+        {/* Hasil */}
+        {(outcome || game.status === "aborted") && (
+          <div className="border-b border-line bg-gold/10 px-4 py-3">
+            <div className="text-xs uppercase tracking-wider text-gold">
+              {outcome ? `Permainan selesai · ${outcome.result}` : "Dibatalkan"}
+            </div>
+            <div className="mt-0.5 font-medium">
+              {outcome ? describeOutcome(outcome) : "Game dibatalkan sebelum kedua pemain melangkah."}
+            </div>
+            {outcome && myColor && (
+              <div className="mt-1 text-sm">
+                {outcome.result === "1/2-1/2"
+                  ? "Remis."
+                  : (outcome.result === "1-0") === (myColor === "w")
+                    ? "🎉 Anda menang!"
+                    : "Anda kalah. Coba lagi?"}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Tawaran remis dari lawan */}
+        {game.status === "active" && opponentOfferedDraw && (
+          <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3 text-sm">
+            <span className="flex-1">Lawan menawarkan remis</span>
+            <button type="button" disabled={busy} onClick={() => void rpc("offer_draw", { p_game_id: id })} className="rounded-lg bg-ok px-3 py-1.5 font-medium text-ink">
+              Terima
+            </button>
+            <button type="button" disabled={busy} onClick={() => void rpc("decline_draw", { p_game_id: id })} className="rounded-lg border border-line px-3 py-1.5">
+              Tolak
+            </button>
+          </div>
+        )}
+
+        <div className="min-h-40 flex-1 overflow-y-auto py-2">
+          <MoveList sans={history.map((m) => m.san)} viewPly={shownPly} onSelectPly={goTo} />
+        </div>
+
+        <div className="grid grid-cols-4 gap-1 border-t border-line p-2">
+          {(
+            [
+              ["Awal", "⏮", 0, shownPly === 0],
+              ["Sebelumnya", "◀", shownPly - 1, shownPly === 0],
+              ["Berikutnya", "▶", shownPly + 1, isLiveView],
+              ["Terkini", "⏭", livePly, isLiveView],
+            ] as const
+          ).map(([label, icon, target, disabled]) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={() => goTo(target)}
+              disabled={disabled}
+              className="rounded-lg py-2 text-muted transition hover:bg-surface-2 hover:text-text disabled:opacity-30"
+            >
+              {icon}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 border-t border-line p-3 text-sm">
+          <button type="button" onClick={() => setFlipped((f) => !f)} className={btn}>
+            ⇅ Balik papan
+          </button>
+
+          {game.status === "active" && isPlayer && game.ply < 2 && (
+            <button type="button" disabled={busy} onClick={() => void rpc("abort_game", { p_game_id: id })} className={btn}>
+              ✕ Batalkan game
+            </button>
+          )}
+
+          {game.status === "active" && isPlayer && game.ply >= 2 && (
+            <button
+              type="button"
+              disabled={busy || iOfferedDraw}
+              onClick={() => void rpc("offer_draw", { p_game_id: id })}
+              className={btn}
+            >
+              {iOfferedDraw ? "½ Remis ditawarkan" : "½ Tawarkan remis"}
+            </button>
+          )}
+
+          {game.status === "active" && isPlayer && game.ply >= 2 && (
+            confirmResign ? (
+              <div className="col-span-2 flex items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 p-2">
+                <span className="flex-1 pl-1">Yakin menyerah?</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmResign(false);
+                    void rpc("resign_game", { p_game_id: id });
+                  }}
+                  className="rounded-lg bg-danger px-3 py-1.5 font-medium text-white"
+                >
+                  Ya
+                </button>
+                <button type="button" onClick={() => setConfirmResign(false)} className="rounded-lg border border-line px-3 py-1.5">
+                  Tidak
+                </button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setConfirmResign(true)} className={`${btn} col-span-2 hover:border-danger/60 hover:text-danger`}>
+                ⚑ Menyerah
+              </button>
+            )
+          )}
+
+          {game.status === "finished" && isPlayer && (
+            <RematchButton rematch={rematch} me={me} busy={busy} onRematch={doRematch} />
+          )}
+
+          {(game.status === "finished" || game.status === "aborted") && (
+            <Link href="/challenge" className={`${btn} col-span-2 text-center`}>
+              Tantangan baru
+            </Link>
+          )}
+        </div>
+        {!isPlayer && game.status !== "waiting" && (
+          <p className="border-t border-line px-4 py-2 text-center text-xs text-muted">Anda menonton game ini.</p>
+        )}
+      </aside>
+    </div>
+  );
+}
+
+const btn = "rounded-xl border border-line bg-surface-2 px-3 py-2 text-left transition hover:border-muted disabled:opacity-40";
+
+function RematchButton({
+  rematch,
+  me,
+  busy,
+  onRematch,
+}: {
+  rematch: GameRow | null;
+  me: string;
+  busy: boolean;
+  onRematch: () => void;
+}) {
+  if (rematch && rematch.status === "waiting" && rematch.created_by === me) {
+    return <div className="col-span-2 rounded-xl border border-line px-3 py-2 text-center text-muted">Menunggu lawan menerima rematch…</div>;
+  }
+  if (rematch && rematch.status === "waiting" && rematch.created_by !== me) {
+    return (
+      <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink">
+        Lawan mengajak rematch — Terima
+      </button>
+    );
+  }
+  if (rematch && rematch.status === "aborted") {
+    return <div className="col-span-2 rounded-xl border border-line px-3 py-2 text-center text-muted">Rematch dibatalkan</div>;
+  }
+  return (
+    <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink">
+      ↻ Rematch (warna ditukar)
+    </button>
+  );
+}

@@ -1,0 +1,47 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { AppHeader } from "@/components/app-header";
+import { OnlineGame } from "@/components/chess/online-game";
+import { createClient } from "@/lib/supabase/server";
+import { GAME_COLUMNS, type GameRow, type PlayerInfo } from "@/lib/online";
+
+export const metadata: Metadata = { title: "Permainan" };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default function GamePage({ params }: PageProps<"/game/[id]">) {
+  return (
+    <>
+      <AppHeader />
+      <main className="flex-1">
+        <Suspense fallback={<div className="mx-auto mt-6 h-[70vh] max-w-6xl animate-pulse rounded-2xl bg-surface" />}>
+          <GameLoader params={params} />
+        </Suspense>
+      </main>
+    </>
+  );
+}
+
+async function GameLoader({ params }: { params: PageProps<"/game/[id]">["params"] }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const me = claims?.claims?.sub;
+  if (!me) notFound();
+
+  const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", id).maybeSingle();
+  if (!data) notFound();
+  const game = data as GameRow;
+
+  const ids = [game.white_id, game.black_id].filter((x): x is string => Boolean(x));
+  const { data: profiles } = ids.length
+    ? await supabase.from("profiles").select("id, display_name, username, avatar_url").in("id", ids)
+    : { data: [] };
+  const players = Object.fromEntries((profiles ?? []).map((p) => [p.id, p as PlayerInfo]));
+
+  // key: komponen di-reset penuh saat berpindah ke game lain (mis. rematch)
+  return <OnlineGame key={game.id} initial={game} me={me} players={players} />;
+}
