@@ -206,7 +206,7 @@ export function GameComments({ gameId, me, status, enabled, canModerate, whiteId
         </form>
       ) : (
         <p className="border-t border-line px-4 py-2 text-xs text-muted">
-          {!enabled ? "Komentar dinonaktifkan oleh pembuat game." : "Komentar dibuka setelah game dimulai."}
+          {!enabled ? "Komentar dinonaktifkan untuk game ini." : "Komentar dibuka setelah game dimulai."}
         </p>
       )}
     </section>

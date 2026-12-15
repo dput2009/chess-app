@@ -39,7 +39,7 @@ interface Props {
   players: Record<string, PlayerInfo>;
   /** Diisi bila game ini pertandingan liga (tanpa batal/rematch, langkah pertama ≤ 2 menit). */
   league?: LeagueInfo | null;
-  /** Pembuat game, pengelola liga, atau admin: boleh menyalakan/mematikan & menghapus komentar. */
+  /** Pembuat game (di liga: pengelola liga) atau admin: boleh menyalakan/mematikan & menghapus komentar. */
   canModerate?: boolean;
 }
 

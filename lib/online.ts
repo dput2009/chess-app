@@ -119,11 +119,11 @@ const ERRORS: Record<string, string> = {
   NOT_ADMIN: "Hanya admin yang boleh melakukan ini.",
   CANNOT_CHANGE_SELF: "Admin tidak bisa mengubah status akunnya sendiri.",
   // Komentar
-  NOT_GAME_OWNER: "Hanya pembuat game, pengelola liga, atau admin yang boleh melakukan ini.",
+  NOT_GAME_OWNER: "Hanya pembuat game (di liga: pengelola liga) atau admin yang boleh melakukan ini.",
   BAD_COMMENT: "Komentar 1–300 karakter.",
   GAME_NOT_FOUND: "Game tidak ditemukan.",
   COMMENTS_CLOSED: "Komentar dibuka setelah game dimulai.",
-  COMMENTS_DISABLED: "Komentar dinonaktifkan oleh pembuat game.",
+  COMMENTS_DISABLED: "Komentar dinonaktifkan untuk game ini.",
   COMMENT_TOO_FAST: "Terlalu cepat. Tunggu sebentar sebelum berkomentar lagi.",
 };
 

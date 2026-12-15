@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { ActiveGames } from "@/components/active-games";
 import { LeagueAlerts } from "@/components/league-alerts";
 import { LiveGames } from "@/components/live-games";
@@ -70,6 +71,7 @@ export default function LobbyPage() {
           <ActiveGames />
         </Suspense>
 
+        <AutoRefresh seconds={30} />
         <Suspense fallback={null}>
           <LiveGames />
         </Suspense>

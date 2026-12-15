@@ -59,7 +59,7 @@ async function GameLoader({ params }: { params: PageProps<"/game/[id]">["params"
 
   // Sama dengan private.can_moderate_game (server tetap memeriksa ulang)
   const profile = await getCurrentProfile();
-  const canModerate = me === game.created_by || me === leagueManager || profile?.role === "admin";
+  const canModerate = me === (game.league_fixture_id ? leagueManager : game.created_by) || profile?.role === "admin";
 
   // key: komponen di-reset penuh saat berpindah ke game lain (mis. rematch)
   return <OnlineGame key={game.id} initial={game} me={me} players={players} league={league} canModerate={canModerate} />;

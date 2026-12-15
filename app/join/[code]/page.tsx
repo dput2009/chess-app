@@ -32,7 +32,7 @@ async function Invite({ params }: { params: PageProps<"/join/[code]">["params"] 
   const { data: game } = valid
     ? await supabase
         .from("games")
-        .select("id, status, white_id, black_id, base_ms, inc_ms, rematch_of, creator:profiles!games_created_by_fkey(display_name, avatar_url)")
+        .select("id, status, white_id, black_id, base_ms, inc_ms, rematch_of, creator:profiles!games_created_by_fkey(display_name, avatar_url), white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name)")
         .eq("invite_code", code)
         .maybeSingle()
     : { data: null };
@@ -41,8 +41,23 @@ async function Invite({ params }: { params: PageProps<"/join/[code]">["params"] 
     return <Notice title="Tantangan tidak ditemukan" text="Tautan ini salah atau sudah tidak berlaku." />;
   }
   if (me && (game.white_id === me || game.black_id === me)) redirect(`/game/${game.id}`);
+  if (game.status === "active" || game.status === "finished") {
+    const name = (p: unknown) => (p as { display_name: string } | null)?.display_name ?? "Pemain";
+    const live = game.status === "active";
+    return (
+      <Notice
+        title={`${name(game.white)} vs ${name(game.black)}`}
+        text={
+          live
+            ? "Tantangan ini sudah diterima dan game sedang berlangsung. Anda bisa menontonnya langsung."
+            : "Game dari tantangan ini sudah selesai. Anda bisa melihat hasil dan langkahnya."
+        }
+        action={{ href: `/game/${game.id}`, label: live ? "Tonton live" : "Lihat game" }}
+      />
+    );
+  }
   if (game.status !== "waiting") {
-    return <Notice title="Tantangan sudah tidak tersedia" text="Tantangan ini sudah diterima orang lain atau dibatalkan." />;
+    return <Notice title="Tantangan sudah tidak tersedia" text="Tantangan ini dibatalkan atau sudah kedaluwarsa." />;
   }
 
   const creator = (game.creator as unknown as { display_name: string; avatar_url: string | null } | null) ?? null;
@@ -72,13 +87,16 @@ async function Invite({ params }: { params: PageProps<"/join/[code]">["params"] 
   );
 }
 
-function Notice({ title, text }: { title: string; text: string }) {
+function Notice({ title, text, action }: { title: string; text: string; action?: { href: string; label: string } }) {
   return (
     <div className="rounded-2xl border border-line bg-surface p-8 text-center">
       <h1 className="text-xl font-semibold">{title}</h1>
       <p className="mt-2 text-muted">{text}</p>
-      <Link href="/challenge" className="mt-6 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-ink">
-        Buat tantangan sendiri
+      <Link
+        href={action?.href ?? "/challenge"}
+        className="mt-6 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-ink"
+      >
+        {action?.label ?? "Buat tantangan sendiri"}
       </Link>
     </div>
   );
