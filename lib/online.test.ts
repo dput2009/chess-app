@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { friendlyError } from "./online";
+import { friendlyError, isStillLive } from "./online";
 
 describe("friendlyError", () => {
   it("memetakan kode error RPC ke pesan", () => {
@@ -20,4 +20,28 @@ describe("friendlyError", () => {
     expect(friendlyError("boom")).toBe("Terjadi kesalahan. Coba lagi.");
     expect(friendlyError(null)).toBe("Terjadi kesalahan. Coba lagi.");
   });
+});
+
+describe("isStillLive", () => {
+  const t0 = Date.parse("2026-12-15T10:00:00Z");
+  const g = {
+    status: "active",
+    ply: 4,
+    white_ms: 300_000,
+    black_ms: 60_000,
+    inc_ms: 0,
+    started_at: "2026-12-15T09:50:00Z",
+    last_move_at: "2026-12-15T10:00:00Z",
+  };
+  it("hidup selama pihak yang giliran masih punya waktu", () => {
+    expect(isStillLive(g, t0 + 299_000)).toBe(true);
+    expect(isStillLive(g, t0 + 400_000)).toBe(false);
+    expect(isStillLive({ ...g, ply: 5 }, t0 + 130_000)).toBe(false);
+  });
+  it("jam belum berjalan: dianggap ditinggal setelah 15 menit", () => {
+    const fresh = { ...g, ply: 0, last_move_at: null, started_at: "2026-12-15T10:00:00Z" };
+    expect(isStillLive(fresh, t0 + 14 * 60_000)).toBe(true);
+    expect(isStillLive(fresh, t0 + 16 * 60_000)).toBe(false);
+  });
+  it("game selesai tidak live", () => expect(isStillLive({ ...g, status: "finished" }, t0)).toBe(false));
 });

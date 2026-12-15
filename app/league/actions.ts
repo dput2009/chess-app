@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TIME_CONTROLS, friendlyError } from "@/lib/online";
+import { LEAGUE_TIME_CONTROLS, friendlyError } from "@/lib/online";
 import { wibInputToIso } from "@/lib/league/time";
 
 export type LeagueFormState = { error: string | null };
@@ -15,7 +15,7 @@ const int = (v: FormDataEntryValue | null, def: number) => {
 export async function createLeagueAction(_prev: LeagueFormState, form: FormData): Promise<LeagueFormState> {
   const name = String(form.get("name") ?? "").trim();
   if (name.length < 3 || name.length > 60) return { error: "Nama liga 3–60 karakter." };
-  const tc = TIME_CONTROLS.find((t) => t.key === form.get("tc"));
+  const tc = LEAGUE_TIME_CONTROLS.find((t) => t.key === form.get("tc"));
   if (!tc) return { error: "Pilih kontrol waktu." };
   const mode = form.get("mode") === "session" ? "session" : "dated";
   const registrationUntil = wibInputToIso(String(form.get("registration_until") ?? ""));

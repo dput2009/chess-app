@@ -2,20 +2,25 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TIME_CONTROLS, friendlyError } from "@/lib/online";
+import { friendlyError } from "@/lib/online";
+import { checkTimeControl, parseTimeKey } from "@/lib/time-control";
 
 export type ActionState = { error: string | null };
 
 export async function createChallengeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const tc = TIME_CONTROLS.find((t) => t.key === formData.get("tc"));
+  const key = String(formData.get("tc") ?? "");
+  const tc =
+    key === "custom"
+      ? checkTimeControl(Number(formData.get("minutes") || NaN), Number(formData.get("increment") || NaN))
+      : parseTimeKey(key);
   const color = String(formData.get("color") ?? "random");
-  if (!tc) return { error: "Pilih kontrol waktu." };
+  if ("error" in tc) return { error: tc.error };
   if (!["white", "black", "random"].includes(color)) return { error: "Pilihan warna tidak valid." };
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_challenge", {
-    p_base_ms: tc.base,
-    p_inc_ms: tc.inc,
+    p_base_ms: tc.value.baseMs,
+    p_inc_ms: tc.value.incMs,
     p_color: color,
   });
   if (error || !data) return { error: friendlyError(error?.message) };

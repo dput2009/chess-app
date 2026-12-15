@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { timeControlLabel } from "@/lib/online";
+import { isStillLive, timeControlLabel } from "@/lib/online";
+import { isoFromNow } from "@/lib/league/time";
 
 type Row = {
   id: string;
+  status: string;
   ply: number;
+  white_ms: number;
+  black_ms: number;
+  last_move_at: string | null;
   base_ms: number;
   inc_ms: number;
   started_at: string | null;
@@ -24,15 +29,16 @@ export async function LiveGames({ limit = 5, compact = true }: { limit?: number;
   const { data } = await supabase
     .from("games")
     .select(
-      "id, ply, base_ms, inc_ms, started_at, comments_enabled, white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name), fixture:league_fixtures!games_league_fixture_id_fkey(round, league:leagues(name))",
+      "id, status, ply, white_ms, black_ms, last_move_at, base_ms, inc_ms, started_at, comments_enabled, white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name), fixture:league_fixtures!games_league_fixture_id_fkey(round, league:leagues(name))",
     )
     .eq("status", "active")
     .neq("white_id", me)
     .neq("black_id", me)
     .order("last_move_at", { ascending: false, nullsFirst: false })
-    .limit(limit + 1);
+    .limit(100);
 
-  const games = (data ?? []) as unknown as Row[];
+  const now = Date.parse(isoFromNow(0));
+  const games = ((data ?? []) as unknown as Row[]).filter((g) => isStillLive(g, now));
   if (compact && games.length === 0) return null;
   const shown = games.slice(0, limit);
 

@@ -26,7 +26,7 @@ const MODES: Mode[] = [
   {
     href: "/challenge",
     title: "Tantang teman",
-    desc: "Buat tautan undangan dengan jam catur 3+2 sampai 30+0. Tanpa undo.",
+    desc: "Buat tautan undangan dengan jam catur Bullet sampai Klasik, atau atur sendiri. Tanpa undo.",
     icon: "♞",
     ready: true,
   },

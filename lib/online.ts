@@ -1,3 +1,4 @@
+import { clockState, type ClockInput } from "@/lib/chess/clock";
 import type { GameResult, Termination } from "@/lib/chess/status";
 
 /** Baris tabel `games` yang dipakai UI game online (client & server). */
@@ -37,7 +38,8 @@ export interface PlayerInfo {
   avatar_url: string | null;
 }
 
-export const TIME_CONTROLS = [
+/** Kontrol waktu liga (tantangan teman: lihat lib/time-control.ts). */
+export const LEAGUE_TIME_CONTROLS = [
   { key: "3+2", label: "3 + 2", kind: "Blitz", base: 180_000, inc: 2_000 },
   { key: "5+3", label: "5 + 3", kind: "Blitz", base: 300_000, inc: 3_000 },
   { key: "10+5", label: "10 + 5", kind: "Rapid", base: 600_000, inc: 5_000 },
@@ -47,6 +49,18 @@ export const TIME_CONTROLS = [
 
 export function timeControlLabel(baseMs: number, incMs: number) {
   return `${Math.round(baseMs / 60_000)}+${Math.round(incMs / 1000)}`;
+}
+
+/**
+ * Game 'active' yang masih benar-benar dimainkan. Game yang ditinggal kedua pemain tetap 'active'
+ * di database sampai ada yang mengklaim waktu habis, jadi jangan ditampilkan sebagai live.
+ */
+export function isStillLive(g: ClockInput & { started_at: string | null }, nowMs: number): boolean {
+  if (g.status !== "active") return false;
+  const { running, whiteMs, blackMs } = clockState(g, nowMs);
+  if (running) return (running === "w" ? whiteMs : blackMs) > -60_000;
+  const since = g.last_move_at ?? g.started_at; // jam belum berjalan (kurang dari 2 langkah)
+  return since !== null && nowMs - Date.parse(since) < 15 * 60_000;
 }
 
 /** Terima baris baru hanya bila tidak lebih lama dari yang sudah ada (event realtime bisa telat). */

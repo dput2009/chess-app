@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { createLeagueAction, type LeagueFormState } from "../actions";
-import { TIME_CONTROLS } from "@/lib/online";
+import { LEAGUE_TIME_CONTROLS } from "@/lib/online";
 
 const field = "w-full rounded-xl border border-line bg-ink px-3 py-3 text-base sm:py-2.5 sm:text-sm focus:border-gold focus:outline-none";
 const label = "mb-1.5 block text-sm font-medium text-muted";
@@ -26,7 +26,7 @@ export function LeagueForm({ defaults }: { defaults: { registrationUntil: string
       <fieldset>
         <legend className={label}>Kontrol waktu</legend>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {TIME_CONTROLS.map((t, i) => (
+          {LEAGUE_TIME_CONTROLS.map((t, i) => (
             <label key={t.key} className="cursor-pointer">
               <input type="radio" name="tc" value={t.key} defaultChecked={i === 1} className="peer sr-only" />
               <div className="rounded-xl border border-line bg-surface-2 px-2 py-3 text-center transition peer-checked:border-gold peer-checked:bg-gold/10 peer-focus-visible:ring-2 peer-focus-visible:ring-gold">
