@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 import { ActiveGames } from "@/components/active-games";
 import { LeagueAlerts } from "@/components/league-alerts";
+import { LiveGames } from "@/components/live-games";
 import { ProfilePrompt } from "@/components/profile-prompt";
 
 type Mode = {
@@ -67,6 +68,10 @@ export default function LobbyPage() {
 
         <Suspense fallback={null}>
           <ActiveGames />
+        </Suspense>
+
+        <Suspense fallback={null}>
+          <LiveGames />
         </Suspense>
 
         <section className="grid gap-4 sm:grid-cols-2">

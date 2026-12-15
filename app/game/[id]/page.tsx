@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/app-header";
 import { OnlineGame, type LeagueInfo } from "@/components/chess/online-game";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentProfile } from "@/lib/supabase/server";
 import { GAME_COLUMNS, type GameRow, type PlayerInfo } from "@/lib/online";
 
 export const metadata: Metadata = { title: "Permainan" };
@@ -43,18 +43,24 @@ async function GameLoader({ params }: { params: PageProps<"/game/[id]">["params"
   const players = Object.fromEntries((profiles ?? []).map((p) => [p.id, p as PlayerInfo]));
 
   let league: LeagueInfo | null = null;
+  let leagueManager: string | null = null;
   if (game.league_fixture_id) {
     const { data: fx } = await supabase
       .from("league_fixtures")
-      .select("round, league_id, league:leagues(name)")
+      .select("round, league_id, league:leagues(name, created_by)")
       .eq("id", game.league_fixture_id)
       .maybeSingle();
     if (fx) {
-      const l = fx.league as unknown as { name: string } | null;
+      const l = fx.league as unknown as { name: string; created_by: string } | null;
       league = { id: fx.league_id, name: l?.name ?? "Liga", round: fx.round };
+      leagueManager = l?.created_by ?? null;
     }
   }
 
+  // Sama dengan private.can_moderate_game (server tetap memeriksa ulang)
+  const profile = await getCurrentProfile();
+  const canModerate = me === game.created_by || me === leagueManager || profile?.role === "admin";
+
   // key: komponen di-reset penuh saat berpindah ke game lain (mis. rematch)
-  return <OnlineGame key={game.id} initial={game} me={me} players={players} league={league} />;
+  return <OnlineGame key={game.id} initial={game} me={me} players={players} league={league} canModerate={canModerate} />;
 }

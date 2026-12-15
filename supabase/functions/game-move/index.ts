@@ -18,7 +18,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const GAME_COLUMNS =
-  "id, created_by, white_id, black_id, status, fen, pgn, ply, base_ms, inc_ms, white_ms, black_ms, last_move_at, started_at, ended_at, result, termination, draw_offer_by, invite_code, league_fixture_id, rematch_of";
+  "id, created_by, white_id, black_id, status, fen, pgn, ply, base_ms, inc_ms, white_ms, black_ms, last_move_at, started_at, ended_at, result, termination, draw_offer_by, invite_code, league_fixture_id, rematch_of, created_at, comments_enabled";
 
 type Game = {
   id: string;

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Menunggu undangan" };
 
 const REASONS: Record<string, string> = {
   invalid_invite:
-    "Tautan undangan itu sudah tidak berlaku (tantangan sudah diterima/dibatalkan, atau pendaftaran liga sudah ditutup). Minta tautan baru dari teman Anda.",
+    "Tautan undangan itu sudah tidak berlaku (tantangan sudah diterima/dibatalkan, lewat 1 jam sejak dibuat, atau pendaftaran liga sudah ditutup). Minta tautan baru dari teman Anda.",
   pending: "Akun Anda belum terdaftar di daftar admin dan pendaftaran umum sedang ditutup.",
   refresh: "Akun sudah aktif, tetapi sesi belum diperbarui. Silakan keluar lalu masuk lagi.",
 };

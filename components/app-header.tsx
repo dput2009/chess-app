@@ -19,6 +19,9 @@ export function AppHeader() {
             <Link href="/league" className="rounded-lg px-2.5 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:py-1.5">
               Liga
             </Link>
+            <Link href="/live" className="rounded-lg px-2.5 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:py-1.5">
+              Live
+            </Link>
             <Link href="/history" className="rounded-lg px-2.5 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:py-1.5">
               Riwayat
             </Link>

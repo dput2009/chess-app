@@ -23,10 +23,12 @@ export interface GameRow {
   invite_code: string | null;
   league_fixture_id: string | null;
   rematch_of: string | null;
+  created_at: string;
+  comments_enabled: boolean;
 }
 
 export const GAME_COLUMNS =
-  "id, created_by, white_id, black_id, status, fen, pgn, ply, base_ms, inc_ms, white_ms, black_ms, last_move_at, started_at, ended_at, result, termination, draw_offer_by, invite_code, league_fixture_id, rematch_of";
+  "id, created_by, white_id, black_id, status, fen, pgn, ply, base_ms, inc_ms, white_ms, black_ms, last_move_at, started_at, ended_at, result, termination, draw_offer_by, invite_code, league_fixture_id, rematch_of, created_at, comments_enabled";
 
 export interface PlayerInfo {
   id: string;
@@ -63,6 +65,7 @@ const ERRORS: Record<string, string> = {
   TOO_MANY_OPEN_CHALLENGES: "Anda punya 5 tantangan yang belum diterima. Batalkan salah satu dulu.",
   CHALLENGE_NOT_FOUND: "Tantangan tidak ditemukan. Periksa tautannya.",
   CHALLENGE_TAKEN: "Tantangan ini sudah diterima orang lain atau sudah dibatalkan.",
+  CHALLENGE_EXPIRED: "Tautan tantangan ini sudah kedaluwarsa (berlaku 1 jam). Minta tautan baru.",
   REMATCH_NOT_FOR_YOU: "Rematch ini hanya untuk lawan di game sebelumnya.",
   NOT_PLAYER: "Anda bukan pemain di game ini.",
   NOT_ACTIVE: "Game sudah tidak berjalan.",
@@ -101,6 +104,13 @@ const ERRORS: Record<string, string> = {
   USERNAME_TAKEN: "Username sudah dipakai pemain lain.",
   NOT_ADMIN: "Hanya admin yang boleh melakukan ini.",
   CANNOT_CHANGE_SELF: "Admin tidak bisa mengubah status akunnya sendiri.",
+  // Komentar
+  NOT_GAME_OWNER: "Hanya pembuat game, pengelola liga, atau admin yang boleh melakukan ini.",
+  BAD_COMMENT: "Komentar 1–300 karakter.",
+  GAME_NOT_FOUND: "Game tidak ditemukan.",
+  COMMENTS_CLOSED: "Komentar dibuka setelah game dimulai.",
+  COMMENTS_DISABLED: "Komentar dinonaktifkan oleh pembuat game.",
+  COMMENT_TOO_FAST: "Terlalu cepat. Tunggu sebentar sebelum berkomentar lagi.",
 };
 
 /** Ubah kode error RPC/Edge Function menjadi pesan untuk pengguna. */

@@ -45,6 +45,16 @@ export function ChallengeForm() {
         </div>
       </fieldset>
 
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
+        <input type="checkbox" name="comments" defaultChecked className="mt-1 size-4 accent-gold" />
+        <span>
+          <span className="font-medium">Izinkan komentar live</span>
+          <span className="block text-xs text-muted">
+            Penonton dan pemain bisa berkomentar selama game. Bisa diubah kapan saja dari halaman game.
+          </span>
+        </span>
+      </label>
+
       {state.error && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
           {state.error}
@@ -59,7 +69,8 @@ export function ChallengeForm() {
         {pending ? "Membuat tantangan…" : "Buat tautan tantangan"}
       </button>
       <p className="text-center text-xs text-muted">
-        Kirim tautannya ke teman. Lawan harus sudah terdaftar sebagai pemain. Game online tidak memiliki undo.
+        Tautan berlaku <b>1 jam</b> untuk 1 game. Teman yang belum punya akun otomatis terdaftar saat masuk lewat
+        tautan ini. Game online tidak memiliki undo.
       </p>
     </form>
   );

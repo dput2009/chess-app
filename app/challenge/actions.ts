@@ -19,6 +19,9 @@ export async function createChallengeAction(_prev: ActionState, formData: FormDa
     p_color: color,
   });
   if (error || !data) return { error: friendlyError(error?.message) };
+  if (formData.get("comments") !== "on") {
+    await supabase.rpc("set_game_comments", { p_game_id: data, p_enabled: false });
+  }
   redirect(`/game/${data}`);
 }
 

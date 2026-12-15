@@ -8,6 +8,7 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { BoardThemePicker } from "./board-theme-picker";
 import { ChessBoardView, type BoardMove } from "./chess-board-view";
 import { ChessClock } from "./chess-clock";
+import { GameComments } from "./game-comments";
 import { MoveList } from "./move-list";
 import { PlayerBar } from "./player-bar";
 import { createClient } from "@/lib/supabase/client";
@@ -38,14 +39,19 @@ interface Props {
   players: Record<string, PlayerInfo>;
   /** Diisi bila game ini pertandingan liga (tanpa batal/rematch, langkah pertama ≤ 2 menit). */
   league?: LeagueInfo | null;
+  /** Pembuat game, pengelola liga, atau admin: boleh menyalakan/mematikan & menghapus komentar. */
+  canModerate?: boolean;
 }
 
 /** Batas langkah pertama di game liga (sama dengan private.league_tick). */
 const FIRST_MOVE_MS = 120_000;
+/** Masa berlaku tautan tantangan (sama dengan private.challenge_ttl). */
+const CHALLENGE_TTL_MS = 3_600_000;
+const clockFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
 type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
 
-export function OnlineGame({ initial, me, players: initialPlayers, league = null }: Props) {
+export function OnlineGame({ initial, me, players: initialPlayers, league = null, canModerate = false }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [game, setGame] = useState<GameRow>(initial);
@@ -62,6 +68,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
   const [flipped, setFlipped] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sessionLost, setSessionLost] = useState(false);
+  const [present, setPresent] = useState<string[]>([]); // id pengguna yang sedang membuka halaman ini
   const claimedPly = useRef<number | null>(null);
   const touchedFirstMove = useRef<number | null>(null);
 
@@ -134,16 +141,18 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
   // --- Realtime: perubahan game ini + rematch -------------------------------
   useEffect(() => {
     const channel = supabase
-      .channel(`game:${id}`)
+      .channel(`game:${id}`, { config: { presence: { key: me } } })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "games", filter: `id=eq.${id}` }, (p) =>
         setGame((prev) => newerGame(prev, p.new as GameRow)),
       )
       .on("postgres_changes", { event: "*", schema: "public", table: "games", filter: `rematch_of=eq.${id}` }, (p) =>
         setRematch(p.new as GameRow),
       )
+      .on("presence", { event: "sync" }, () => setPresent(Object.keys(channel.presenceState())))
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setLive("online");
+          void channel.track({ online: true });
           void refetch(); // tangkap perubahan yang terlewat saat menyambung
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           setLive("offline");
@@ -158,7 +167,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
       document.removeEventListener("visibilitychange", onVisible);
       void supabase.removeChannel(channel);
     };
-  }, [id, refetch, supabase]);
+  }, [id, me, refetch, supabase]);
 
   // Rematch yang sudah ada (mis. setelah muat ulang halaman)
   useEffect(() => {
@@ -361,6 +370,12 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
     />
   );
 
+  const watchers = present.filter((u) => u !== game.white_id && u !== game.black_id).length;
+  const expiresAt = Date.parse(game.created_at) + CHALLENGE_TTL_MS;
+  const inviteExpired = game.status === "waiting" && now + offset > expiresAt;
+  const expired = game.status === "aborted" && game.termination === "expired";
+  const knownNames = Object.fromEntries(Object.entries(players).map(([k, p]) => [k, p.display_name]));
+
   const opponentOfferedDraw = Boolean(game.draw_offer_by) && game.draw_offer_by !== me && isPlayer;
   const iOfferedDraw = game.draw_offer_by === me;
 
@@ -425,7 +440,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
         )}
       </section>
 
-      <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
+      <aside className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div>
             <h1 className="font-semibold">
@@ -439,6 +454,11 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
               {game.status === "aborted" && "Permainan dibatalkan"}
             </p>
           </div>
+          {watchers > 0 && (
+            <span title="Penonton yang sedang membuka game ini" className="mt-0.5 shrink-0 text-xs text-muted">
+              👁 {watchers} menonton
+            </span>
+          )}
           <span
             title={live === "online" ? "Tersambung realtime" : "Menyambungkan…"}
             className={`mt-1.5 size-2.5 shrink-0 rounded-full ${live === "online" ? "bg-ok" : live === "offline" ? "bg-danger" : "animate-pulse bg-gold"}`}
@@ -449,6 +469,11 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
         {game.status === "waiting" && isPlayer && (
           <div className="space-y-3 border-b border-line p-4">
             <p className="text-sm text-muted">Bagikan tautan ini ke teman Anda:</p>
+            <p className={`text-xs ${inviteExpired ? "text-danger" : "text-muted"}`}>
+              {inviteExpired
+                ? "Tautan sudah kedaluwarsa dan akan dibatalkan otomatis. Buat tantangan baru."
+                : `Berlaku sampai pukul ${clockFmt.format(expiresAt)} WIB, untuk 1 game.`}
+            </p>
             <div className="flex gap-2">
               <input
                 readOnly
@@ -495,10 +520,14 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
         {(outcome || game.status === "aborted") && (
           <div className="border-b border-line bg-gold/10 px-4 py-3">
             <div className="text-xs uppercase tracking-wider text-gold">
-              {outcome ? `Permainan selesai · ${outcome.result}` : "Dibatalkan"}
+              {outcome ? `Permainan selesai · ${outcome.result}` : expired ? "Kedaluwarsa" : "Dibatalkan"}
             </div>
             <div className="mt-0.5 font-medium">
-              {outcome ? describeOutcome(outcome) : "Game dibatalkan sebelum kedua pemain melangkah."}
+              {outcome
+                ? describeOutcome(outcome)
+                : expired
+                  ? "Tantangan tidak diterima dalam 1 jam."
+                  : "Game dibatalkan sebelum kedua pemain melangkah."}
             </div>
             {outcome && myColor && (
               <div className="mt-1 text-sm">
@@ -617,6 +646,19 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
         </div>
         {!isPlayer && game.status !== "waiting" && (
           <p className="border-t border-line px-4 py-2 text-center text-xs text-muted">Anda menonton game ini.</p>
+        )}
+        {(game.status === "active" || game.status === "finished") && (
+          <GameComments
+            gameId={id}
+            me={me}
+            status={game.status}
+            enabled={game.comments_enabled}
+            canModerate={canModerate}
+            whiteId={game.white_id}
+            blackId={game.black_id}
+            knownNames={knownNames}
+            onSettingChanged={() => void refetch()}
+          />
         )}
       </aside>
     </div>
