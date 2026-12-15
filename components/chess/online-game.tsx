@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chess, type Move } from "chess.js";
 import { FunctionsHttpError } from "@supabase/supabase-js";
+import { BoardThemePicker } from "./board-theme-picker";
 import { ChessBoardView, type BoardMove } from "./chess-board-view";
 import { ChessClock } from "./chess-clock";
 import { MoveList } from "./move-list";
@@ -328,8 +329,8 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
   const iOfferedDraw = game.draw_offer_by === me;
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-3 px-2 py-2 sm:px-3 sm:py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
-      <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-3 px-2 py-2 sm:px-3 sm:py-4 phone-land:grid-cols-[auto_minmax(0,1fr)] phone-land:py-2 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
+      <section className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-10rem))] phone-land:w-[calc(100dvh-8rem)] phone-land:max-w-none">
         {sessionLost && (
           <div role="alert" className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-danger/50 bg-danger/10 px-3 py-2.5 text-sm">
             <span className="flex-1">
@@ -376,7 +377,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
         )}
       </section>
 
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
+      <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div>
             <h1 className="font-semibold">
@@ -507,6 +508,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
         </div>
 
         <div className="grid grid-cols-2 gap-2 border-t border-line p-3 text-sm">
+          <BoardThemePicker className="order-last col-span-2" />
           <button type="button" onClick={() => setFlipped((f) => !f)} className={btn}>
             ⇅ Balik papan
           </button>

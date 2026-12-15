@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* HP dalam posisi landscape: layar pendek → papan & panel berdampingan. */
+@custom-variant phone-land (@media (orientation: landscape) and (max-height: 520px));
+
 :root {
   --ink: #0f1115;
   --surface: #171a21;
@@ -16,6 +19,15 @@
   --sq-light: #e8e1d4;
   --sq-dark: #8a95a6;
 }
+
+/* Tema warna papan (lihat lib/board-theme.ts; 'original' = nilai :root). */
+:root[data-board-theme="xboard"] { --sq-light: #c8c365; --sq-dark: #77a26d; }
+:root[data-board-theme="blue"] { --sq-light: #dee3e6; --sq-dark: #8ca2ad; }
+:root[data-board-theme="grey"] { --sq-light: #dcdcdc; --sq-dark: #9a9a9a; }
+:root[data-board-theme="scid-default"] { --sq-light: #e0d070; --sq-dark: #70a070; }
+:root[data-board-theme="scid-brown"] { --sq-light: #d0c0a0; --sq-dark: #a08050; }
+:root[data-board-theme="scid-green"] { --sq-light: #e0e4cc; --sq-dark: #7d9e6e; }
+
 
 @theme inline {
   --color-ink: var(--ink);

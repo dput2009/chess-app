@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
+import { BoardThemePicker } from "./board-theme-picker";
 import { ChessBoardView, type BoardMove } from "./chess-board-view";
 import { MoveList } from "./move-list";
 import { PlayerBar } from "./player-bar";
@@ -143,9 +144,9 @@ export function LocalGame() {
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-3 px-2 py-2 sm:px-3 sm:py-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
+    <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-3 px-2 py-2 sm:px-3 sm:py-4 phone-land:grid-cols-[auto_minmax(0,1fr)] phone-land:py-2 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
       {/* Kolom papan */}
-      <section className="mx-auto w-full max-w-[min(100%,calc(100dvh-10rem))]">
+      <section className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-10rem))] phone-land:w-[calc(100dvh-8rem)] phone-land:max-w-none">
         {bar(top)}
         <div className="relative">
           <ChessBoardView
@@ -169,7 +170,7 @@ export function LocalGame() {
       </section>
 
       {/* Panel kanan */}
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
+      <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
         <div className="border-b border-line px-4 py-3">
           <h1 className="font-semibold">Satu layar</h1>
           <p className="text-xs text-muted">Dua pemain bergantian di perangkat ini</p>
@@ -211,6 +212,7 @@ export function LocalGame() {
         </div>
 
         <div className="grid grid-cols-2 gap-2 border-t border-line p-3 text-sm">
+          <BoardThemePicker className="order-last col-span-2" />
           <ActionBtn onClick={() => setOrientation((o) => (o === "white" ? "black" : "white"))}>⇅ Balik papan</ActionBtn>
           <ActionBtn onClick={() => setAutoFlip((v) => !v)} pressed={autoFlip}>
             ⟳ Putar otomatis
