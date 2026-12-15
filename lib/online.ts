@@ -75,11 +75,35 @@ const ERRORS: Record<string, string> = {
   TIME_OUT: "Waktu Anda habis.",
   NOT_EXPIRED: "Waktu lawan belum habis.",
   UNAUTHORIZED: "Sesi login berakhir. Silakan masuk lagi.",
+  // Liga
+  LEAGUE_NOT_FOUND: "Liga tidak ditemukan.",
+  NOT_LEAGUE_MANAGER: "Hanya pengelola liga yang boleh melakukan ini.",
+  BAD_SCHEDULE_MODE: "Mode jadwal tidak valid.",
+  BAD_SCHEDULE: "Jadwal tidak valid: batas daftar harus di masa depan dan sebelum ronde pertama.",
+  TOO_MANY_LEAGUES: "Anda sudah mengelola 2 liga yang belum selesai.",
+  REGISTRATION_CLOSED: "Pendaftaran liga sudah ditutup.",
+  LEAGUE_FULL: "Peserta liga sudah penuh.",
+  LEAGUE_ALREADY_STARTED: "Liga sudah dimulai; perubahan ini tidak bisa dilakukan.",
+  NOT_ENOUGH_PLAYERS: "Minimal 2 peserta untuk membuat jadwal.",
+  NOT_PAIRED: "Buat jadwal dulu sebelum mempublikasikan liga.",
+  START_IN_PAST: "Waktu ronde pertama sudah lewat. Ubah jadwal dulu.",
+  FIXTURE_NOT_FOUND: "Pertandingan tidak ditemukan.",
+  ROOM_NOT_OPEN: "Room belum dibuka.",
+  FIXTURE_CLOSED: "Pertandingan ini sudah ditutup.",
+  LEAGUE_NOT_ACTIVE: "Liga tidak sedang berjalan.",
+  FINISH_CURRENT_GAME: "Selesaikan game yang sedang berjalan dulu.",
+  PLAYER_NOT_FOUND: "Pemain tidak ditemukan.",
+  LEAGUE_NO_ABORT: "Game liga tidak bisa dibatalkan.",
 };
 
 /** Ubah kode error RPC/Edge Function menjadi pesan untuk pengguna. */
 export function friendlyError(raw: string | null | undefined): string {
   if (!raw) return "Terjadi kesalahan. Coba lagi.";
-  const code = Object.keys(ERRORS).find((k) => raw.includes(k));
+  // Cocokkan kode utuh dulu (LEAGUE_NOT_ACTIVE ≠ NOT_ACTIVE), lalu kode terpanjang yang terkandung.
+  const code =
+    raw.match(/[A-Z][A-Z0-9_]{3,}/g)?.find((t) => t in ERRORS) ??
+    Object.keys(ERRORS)
+      .sort((a, b) => b.length - a.length)
+      .find((k) => raw.includes(k));
   return code ? ERRORS[code] : "Terjadi kesalahan. Coba lagi.";
 }
