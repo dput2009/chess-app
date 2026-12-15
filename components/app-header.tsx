@@ -6,10 +6,20 @@ export function AppHeader() {
   return (
     <header className="border-b border-line/70 bg-ink/60 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="flex items-center gap-2">
-          <span className="text-xl text-gold">♞</span>
-          <span className="font-display text-xl font-semibold tracking-tight">Bidak</span>
-        </Link>
+        <div className="flex items-center gap-6">
+          <Link href="/" className="flex items-center gap-2">
+            <span className="text-xl text-gold">♞</span>
+            <span className="font-display text-xl font-semibold tracking-tight">Bidak</span>
+          </Link>
+          <nav className="flex items-center gap-1 text-sm">
+            <Link href="/" className="rounded-lg px-2.5 py-1.5 text-muted transition hover:bg-surface hover:text-text">
+              Main
+            </Link>
+            <Link href="/history" className="rounded-lg px-2.5 py-1.5 text-muted transition hover:bg-surface hover:text-text">
+              Riwayat
+            </Link>
+          </nav>
+        </div>
         <Suspense fallback={<div className="h-8 w-28 animate-pulse rounded-full bg-surface" />}>
           <UserMenu />
         </Suspense>

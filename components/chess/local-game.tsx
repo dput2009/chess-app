@@ -1,24 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Chess } from "chess.js";
 import { ChessBoardView, type BoardMove } from "./chess-board-view";
 import { MoveList } from "./move-list";
 import { PlayerBar } from "./player-bar";
-import { boardOutcome, describeOutcome, parseUci, type GameOutcome } from "@/lib/chess/status";
+import { boardOutcome, describeOutcome, type GameOutcome } from "@/lib/chess/status";
 import { materialInfo } from "@/lib/chess/material";
+import { buildPgn, pgnDate, replayUci as replay } from "@/lib/chess/pgn";
+import { createClient } from "@/lib/supabase/client";
 
-/** Mainkan ulang daftar langkah UCI → instance Chess lengkap dengan riwayat (untuk deteksi 3x ulang). */
-function replay(uci: string[]) {
-  const game = new Chess();
-  const fens = [game.fen()];
-  for (const u of uci) {
-    const m = parseUci(u);
-    if (!m) break;
-    game.move(m);
-    fens.push(game.fen());
-  }
-  return { game, fens };
+type SaveState = { status: "idle" | "saving" | "saved" | "error"; id?: string };
+
+function makePgn(uci: string[], outcome: GameOutcome | null) {
+  return buildPgn(uci, {
+    Event: "Bidak — satu layar",
+    Date: pgnDate(),
+    White: "Putih",
+    Black: "Hitam",
+    Result: outcome?.result ?? "*",
+    ...(outcome ? { Termination: outcome.termination } : {}),
+  });
 }
 
 export function LocalGame() {
@@ -28,6 +31,8 @@ export function LocalGame() {
   const [autoFlip, setAutoFlip] = useState(false);
   const [manualOutcome, setManualOutcome] = useState<GameOutcome | null>(null);
   const [copied, setCopied] = useState(false);
+  const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const savingRef = useRef(false);
 
   const { game, fens } = useMemo(() => replay(moves), [moves]);
   const history = useMemo(() => game.history({ verbose: true }), [game]);
@@ -42,20 +47,47 @@ export function LocalGame() {
   const lastMove = shownPly > 0 ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to } : null;
   const turn = game.turn();
 
+  // Simpan ke Riwayat sekali, tepat saat permainan selesai (dipanggil dari event, bukan effect).
+  const saveGame = useCallback(async (uci: string[], o: GameOutcome) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSave({ status: "saving" });
+    const { data, error } = await createClient()
+      .from("offline_games")
+      .insert({
+        mode: "local",
+        pgn: makePgn(uci, o),
+        result: o.result,
+        termination: o.termination,
+        ply_count: uci.length,
+      })
+      .select("id")
+      .single();
+    if (error) {
+      savingRef.current = false; // izinkan coba lagi
+      setSave({ status: "error" });
+    } else {
+      setSave({ status: "saved", id: data.id });
+    }
+  }, []);
+
   const onMove = useCallback(
     ({ from, to, promotion }: BoardMove) => {
       if (outcome || !isLive) return false;
       const probe = new Chess(game.fen());
       try {
         const m = probe.move({ from, to, promotion });
-        setMoves((prev) => [...prev, m.lan]);
+        const next = [...moves, m.lan];
+        setMoves(next);
         if (autoFlip) setOrientation(m.color === "w" ? "black" : "white");
+        const ended = boardOutcome(replay(next).game);
+        if (ended) void saveGame(next, ended);
         return true;
       } catch {
         return false;
       }
     },
-    [autoFlip, game, isLive, outcome],
+    [autoFlip, game, isLive, moves, outcome, saveGame],
   );
 
   const goTo = useCallback(
@@ -78,27 +110,22 @@ export function LocalGame() {
     return () => window.removeEventListener("keydown", onKey);
   }, [goTo, livePly, shownPly]);
 
-  function undo() {
-    setMoves((prev) => prev.slice(0, -1));
-    setManualOutcome(null);
-    setViewPly(null);
-  }
-
   function newGame() {
     setMoves([]);
     setManualOutcome(null);
     setViewPly(null);
     setOrientation("white");
+    setSave({ status: "idle" });
+    savingRef.current = false;
+  }
+
+  function finishManually(o: GameOutcome) {
+    setManualOutcome(o);
+    void saveGame(moves, o);
   }
 
   async function copyPgn() {
-    const g = replay(moves).game;
-    g.setHeader("Event", "Bidak — satu layar");
-    g.setHeader("Date", new Date().toISOString().slice(0, 10).replaceAll("-", "."));
-    g.setHeader("White", "Putih");
-    g.setHeader("Black", "Hitam");
-    g.setHeader("Result", outcome?.result ?? "*");
-    await navigator.clipboard.writeText(g.pgn());
+    await navigator.clipboard.writeText(makePgn(moves, outcome));
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   }
@@ -152,6 +179,19 @@ export function LocalGame() {
           <div className="border-b border-line bg-gold/10 px-4 py-3">
             <div className="text-xs uppercase tracking-wider text-gold">Permainan selesai · {outcome.result}</div>
             <div className="mt-0.5 font-medium">{describeOutcome(outcome)}</div>
+            <div className="mt-1.5 text-xs text-muted">
+              {save.status === "saving" && "Menyimpan ke riwayat…"}
+              {save.status === "saved" && (
+                <Link href={`/history/offline/${save.id}`} className="text-gold hover:underline">
+                  ✓ Tersimpan di riwayat — lihat ulang
+                </Link>
+              )}
+              {save.status === "error" && (
+                <button type="button" onClick={() => outcome && void saveGame(moves, outcome)} className="text-danger hover:underline">
+                  Gagal menyimpan. Coba lagi
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -171,16 +211,17 @@ export function LocalGame() {
           <ActionBtn onClick={() => setAutoFlip((v) => !v)} pressed={autoFlip}>
             ⟳ Putar otomatis
           </ActionBtn>
-          <ActionBtn onClick={undo} disabled={moves.length === 0}>↶ Batal langkah</ActionBtn>
-          <ActionBtn onClick={copyPgn} disabled={moves.length === 0}>{copied ? "✓ Tersalin" : "⧉ Salin PGN"}</ActionBtn>
+          <ActionBtn onClick={copyPgn} disabled={moves.length === 0} wide>
+            {copied ? "✓ Tersalin" : "⧉ Salin PGN"}
+          </ActionBtn>
           <ActionBtn
-            onClick={() => setManualOutcome({ result: "1/2-1/2", termination: "agreement" })}
+            onClick={() => finishManually({ result: "1/2-1/2", termination: "agreement" })}
             disabled={Boolean(outcome) || moves.length < 2}
           >
             ½ Sepakat remis
           </ActionBtn>
           <ActionBtn
-            onClick={() => setManualOutcome({ result: turn === "w" ? "0-1" : "1-0", termination: "resign" })}
+            onClick={() => finishManually({ result: turn === "w" ? "0-1" : "1-0", termination: "resign" })}
             disabled={Boolean(outcome)}
             danger
           >
@@ -220,12 +261,14 @@ function ActionBtn({
   disabled,
   pressed,
   danger,
+  wide,
 }: {
   children: React.ReactNode;
   onClick: () => void;
   disabled?: boolean;
   pressed?: boolean;
   danger?: boolean;
+  wide?: boolean;
 }) {
   return (
     <button
@@ -233,7 +276,7 @@ function ActionBtn({
       onClick={onClick}
       disabled={disabled}
       aria-pressed={pressed}
-      className={`rounded-xl border px-3 py-2 text-left transition disabled:opacity-40 ${
+      className={`rounded-xl border px-3 py-2 text-left transition disabled:opacity-40 ${wide ? "col-span-2" : ""} ${
         pressed ? "border-gold/60 bg-gold/10 text-gold-strong" : "border-line bg-surface-2 hover:border-muted"
       } ${danger ? "hover:border-danger/60 hover:text-danger" : ""}`}
     >
