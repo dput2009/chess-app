@@ -19,7 +19,8 @@ export default function LoginPage() {
           <LoginPanel />
         </Suspense>
         <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-          Akses hanya untuk email yang sudah diundang. Minta admin menambahkan email Anda.
+          Untuk teman yang diundang: masuk lewat tautan tantangan atau tautan liga dari anggota. Email Anda tidak
+          ditampilkan ke pemain lain.
         </p>
       </div>
     </main>

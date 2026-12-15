@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 import { ActiveGames } from "@/components/active-games";
 import { LeagueAlerts } from "@/components/league-alerts";
+import { ProfilePrompt } from "@/components/profile-prompt";
 
 type Mode = {
   href: string;
@@ -55,6 +56,10 @@ export default function LobbyPage() {
             Pilih mode permainan. Mode yang masih berlabel fase sedang dibangun.
           </p>
         </section>
+
+        <Suspense fallback={null}>
+          <ProfilePrompt />
+        </Suspense>
 
         <Suspense fallback={null}>
           <LeagueAlerts />

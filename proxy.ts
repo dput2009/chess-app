@@ -2,6 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 const PUBLIC_PATHS = ["/login", "/auth", "/api/health"];
+/** Path yang boleh dibuka akun yang belum aktif. */
+const PENDING_PATHS = ["/welcome", "/profile", "/auth", "/api"];
+/** Tautan undangan: /join/<kode> (tantangan) atau /league/<uuid> (liga). */
+const INVITE_PATH = /^\/(join\/[A-Za-z0-9]{6,32}|league\/[0-9a-f-]{36})$/i;
 
 /**
  * Menyegarkan sesi Supabase di setiap request dan mengarahkan tamu ke /login.
@@ -47,6 +51,22 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = `?next=${encodeURIComponent(pathname + search)}`;
+    return NextResponse.redirect(url);
+  }
+
+  // Akun belum aktif (klaim JWT app_metadata.member === false). Token lama tanpa klaim dianggap
+  // anggota; RLS (profiles.status) tetap penjaga sebenarnya.
+  const member = (data?.claims?.app_metadata as { member?: boolean } | undefined)?.member;
+  if (isLoggedIn && member === false && !PENDING_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    const url = request.nextUrl.clone();
+    url.search = "";
+    if (INVITE_PATH.test(pathname)) {
+      // Tautan tantangan / liga = undangan → tukarkan dulu, lalu kembali ke tautan ini.
+      url.pathname = "/auth/redeem";
+      url.searchParams.set("next", pathname);
+    } else {
+      url.pathname = "/welcome";
+    }
     return NextResponse.redirect(url);
   }
 

@@ -37,21 +37,25 @@ async function UserMenu() {
   if (!profile) return null;
   return (
     <div className="flex items-center gap-3">
-      <div className="hidden text-right sm:block">
-        <div className="text-sm font-medium leading-tight">{profile.display_name}</div>
-        <div className="text-xs text-muted">
-          @{profile.username}
-          {profile.role === "admin" && <span className="ml-1 text-gold">· admin</span>}
-        </div>
-      </div>
-      {profile.avatar_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full border border-line" />
-      ) : (
-        <div className="grid size-8 place-items-center rounded-full bg-surface-2 text-sm">
-          {profile.display_name.slice(0, 1).toUpperCase()}
-        </div>
+      {profile.role === "admin" && (
+        <Link href="/admin" className="rounded-lg px-2 py-2.5 text-xs text-gold transition hover:bg-surface sm:py-1">
+          Admin
+        </Link>
       )}
+      <Link href="/profile" title="Profil saya" className="flex items-center gap-3 rounded-lg">
+        <div className="hidden text-right sm:block">
+          <div className="text-sm font-medium leading-tight">{profile.display_name}</div>
+          <div className="text-xs text-muted">@{profile.username}</div>
+        </div>
+        {profile.avatar_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={profile.avatar_url} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full border border-line" />
+        ) : (
+          <div className="grid size-8 place-items-center rounded-full bg-surface-2 text-sm">
+            {profile.display_name.slice(0, 1).toUpperCase()}
+          </div>
+        )}
+      </Link>
       <form action="/auth/signout" method="post">
         <button className="rounded-lg px-2.5 py-2.5 text-xs text-muted transition hover:bg-surface hover:text-text sm:px-2 sm:py-1">
           Keluar

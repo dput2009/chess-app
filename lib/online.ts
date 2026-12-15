@@ -94,6 +94,13 @@ const ERRORS: Record<string, string> = {
   FINISH_CURRENT_GAME: "Selesaikan game yang sedang berjalan dulu.",
   PLAYER_NOT_FOUND: "Pemain tidak ditemukan.",
   LEAGUE_NO_ABORT: "Game liga tidak bisa dibatalkan.",
+  // Profil & admin
+  BAD_DISPLAY_NAME: "Alias harus 2–40 karakter dan tidak boleh berisi @.",
+  BAD_USERNAME: "Username 3–20 karakter: huruf kecil, angka, atau garis bawah (_).",
+  USERNAME_RESERVED: "Username ini tidak boleh dipakai.",
+  USERNAME_TAKEN: "Username sudah dipakai pemain lain.",
+  NOT_ADMIN: "Hanya admin yang boleh melakukan ini.",
+  CANNOT_CHANGE_SELF: "Admin tidak bisa mengubah status akunnya sendiri.",
 };
 
 /** Ubah kode error RPC/Edge Function menjadi pesan untuk pengguna. */

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { io } from "next/cache";
 import { createServerClient } from "@supabase/ssr";
@@ -29,25 +30,27 @@ export async function createClient() {
   );
 }
 
+/** Profil pemain. Email sengaja tidak ada: kolom itu tidak bisa dibaca dari aplikasi (privasi). */
 export type Profile = {
   id: string;
-  email: string;
   username: string;
   display_name: string;
   avatar_url: string | null;
   role: "admin" | "player";
+  status: "active" | "pending" | "blocked";
+  profile_set_at: string | null;
 };
 
-/** Profil pengguna yang sedang login, atau null. */
-export async function getCurrentProfile(): Promise<Profile | null> {
+/** Profil pengguna yang sedang login, atau null. Di-cache per request (header + halaman). */
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
   if (!userId) return null;
   const { data } = await supabase
     .from("profiles")
-    .select("id, email, username, display_name, avatar_url, role")
+    .select("id, username, display_name, avatar_url, role, status, profile_set_at")
     .eq("id", userId)
     .maybeSingle();
   return (data as Profile | null) ?? null;
-}
+});
