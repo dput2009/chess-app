@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/app-header";
-import { OnlineGame } from "@/components/chess/online-game";
+import { OnlineGame, type LeagueInfo } from "@/components/chess/online-game";
 import { createClient } from "@/lib/supabase/server";
 import { GAME_COLUMNS, type GameRow, type PlayerInfo } from "@/lib/online";
 
@@ -42,6 +42,19 @@ async function GameLoader({ params }: { params: PageProps<"/game/[id]">["params"
     : { data: [] };
   const players = Object.fromEntries((profiles ?? []).map((p) => [p.id, p as PlayerInfo]));
 
+  let league: LeagueInfo | null = null;
+  if (game.league_fixture_id) {
+    const { data: fx } = await supabase
+      .from("league_fixtures")
+      .select("round, league_id, league:leagues(name)")
+      .eq("id", game.league_fixture_id)
+      .maybeSingle();
+    if (fx) {
+      const l = fx.league as unknown as { name: string } | null;
+      league = { id: fx.league_id, name: l?.name ?? "Liga", round: fx.round };
+    }
+  }
+
   // key: komponen di-reset penuh saat berpindah ke game lain (mis. rematch)
-  return <OnlineGame key={game.id} initial={game} me={me} players={players} />;
+  return <OnlineGame key={game.id} initial={game} me={me} players={players} league={league} />;
 }

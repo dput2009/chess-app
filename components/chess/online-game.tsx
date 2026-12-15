@@ -11,9 +11,10 @@ import { ChessClock } from "./chess-clock";
 import { MoveList } from "./move-list";
 import { PlayerBar } from "./player-bar";
 import { createClient } from "@/lib/supabase/client";
+import { useOrigin } from "@/lib/use-origin";
 import { replayPgn } from "@/lib/chess/pgn";
 import { materialInfo } from "@/lib/chess/material";
-import { clockState, sideToMove } from "@/lib/chess/clock";
+import { clockState, formatClock, sideToMove } from "@/lib/chess/clock";
 import { describeOutcome } from "@/lib/chess/status";
 import {
   GAME_COLUMNS,
@@ -24,15 +25,26 @@ import {
   type PlayerInfo,
 } from "@/lib/online";
 
+export interface LeagueInfo {
+  id: string;
+  name: string;
+  round: number;
+}
+
 interface Props {
   initial: GameRow;
   me: string;
   players: Record<string, PlayerInfo>;
+  /** Diisi bila game ini pertandingan liga (tanpa batal/rematch, langkah pertama ≤ 2 menit). */
+  league?: LeagueInfo | null;
 }
+
+/** Batas langkah pertama di game liga (sama dengan private.league_tick). */
+const FIRST_MOVE_MS = 120_000;
 
 type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
 
-export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
+export function OnlineGame({ initial, me, players: initialPlayers, league = null }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [game, setGame] = useState<GameRow>(initial);
@@ -50,6 +62,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
   const [copied, setCopied] = useState(false);
   const [sessionLost, setSessionLost] = useState(false);
   const claimedPly = useRef<number | null>(null);
+  const touchedFirstMove = useRef<number | null>(null);
 
   const id = game.id;
   const myColor: "w" | "b" | null = game.white_id === me ? "w" : game.black_id === me ? "b" : null;
@@ -179,11 +192,24 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
 
   // --- Detak jam (hanya saat jam berjalan) ----------------------------------
   const running = game.status === "active" && game.ply >= 2 && Boolean(game.last_move_at);
+  const firstMoveDeadline =
+    league && game.status === "active" && game.ply < 2 && game.started_at
+      ? Date.parse(game.last_move_at ?? game.started_at) + FIRST_MOVE_MS
+      : null;
+  const ticking = running || firstMoveDeadline !== null;
   useEffect(() => {
-    if (!running) return;
+    if (!ticking) return;
     const t = window.setInterval(() => setNow(Date.now()), 100);
     return () => window.clearInterval(t);
-  }, [running]);
+  }, [ticking]);
+
+  // Liga: langkah pertama lewat batas → minta server memutuskan (kalah bagi yang belum melangkah)
+  const firstMoveLeft = firstMoveDeadline === null ? null : firstMoveDeadline - (now + offset);
+  useEffect(() => {
+    if (!league || firstMoveLeft === null || firstMoveLeft > -2000 || touchedFirstMove.current === game.ply) return;
+    touchedFirstMove.current = game.ply;
+    void supabase.rpc("touch_league", { p_league_id: league.id }).then(() => refetch());
+  }, [firstMoveLeft, game.ply, league, refetch, supabase]);
 
   const clocks = clockState(game, now + offset);
 
@@ -285,8 +311,9 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
     await rpc("join_challenge", { p_code: game.invite_code });
   }
 
+  const origin = useOrigin();
   const inviteUrl =
-    typeof window !== "undefined" && game.invite_code ? `${window.location.origin}/join/${game.invite_code}` : "";
+    origin && game.invite_code ? `${origin}/join/${game.invite_code}` : "";
 
   async function copyInvite() {
     await navigator.clipboard.writeText(inviteUrl);
@@ -372,6 +399,13 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
             <span>
               Jam belum berjalan — mulai setelah Putih dan Hitam masing-masing melangkah sekali.{" "}
               <b>{turn === "w" ? "Giliran Putih." : "Giliran Hitam."}</b>
+              {firstMoveLeft !== null && (
+                <>
+                  {" "}
+                  Game liga: langkah pertama wajib dalam{" "}
+                  <b className={firstMoveLeft < 30_000 ? "text-danger" : ""}>{formatClock(Math.max(0, firstMoveLeft))}</b>, atau kalah.
+                </>
+              )}
             </span>
           </p>
         )}
@@ -381,7 +415,8 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div>
             <h1 className="font-semibold">
-              {game.league_fixture_id ? "Liga" : "Tantang teman"} · {timeControlLabel(game.base_ms, game.inc_ms)}
+              {league ? `${league.name} · Ronde ${league.round}` : game.league_fixture_id ? "Liga" : "Tantang teman"} ·{" "}
+              {timeControlLabel(game.base_ms, game.inc_ms)}
             </h1>
             <p className="text-xs text-muted">
               {game.status === "waiting" && "Menunggu lawan menerima tantangan"}
@@ -513,7 +548,7 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
             ⇅ Balik papan
           </button>
 
-          {game.status === "active" && isPlayer && game.ply < 2 && (
+          {game.status === "active" && isPlayer && game.ply < 2 && !game.league_fixture_id && (
             <button type="button" disabled={busy} onClick={() => void rpc("abort_game", { p_game_id: id })} className={btn}>
               ✕ Batalkan game
             </button>
@@ -556,13 +591,13 @@ export function OnlineGame({ initial, me, players: initialPlayers }: Props) {
             )
           )}
 
-          {game.status === "finished" && isPlayer && (
+          {game.status === "finished" && isPlayer && !game.league_fixture_id && (
             <RematchButton rematch={rematch} me={me} busy={busy} onRematch={doRematch} />
           )}
 
           {(game.status === "finished" || game.status === "aborted") && (
-            <Link href="/challenge" className={`${btn} col-span-2 text-center`}>
-              Tantangan baru
+            <Link href={league ? `/league/${league.id}` : "/challenge"} className={`${btn} col-span-2 text-center`}>
+              {league ? "← Kembali ke liga" : "Tantangan baru"}
             </Link>
           )}
         </div>

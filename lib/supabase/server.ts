@@ -1,10 +1,13 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import { createServerClient } from "@supabase/ssr";
 
 /** Klien Supabase untuk Server Component / Route Handler. Buat baru per request. */
 export async function createClient() {
   const cookieStore = await cookies();
+  // supabase-js membaca Date.now() (cek kedaluwarsa JWT) — keluarkan dari prerender.
+  await io();
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

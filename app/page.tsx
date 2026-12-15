@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app-header";
 import { ActiveGames } from "@/components/active-games";
+import { LeagueAlerts } from "@/components/league-alerts";
 
 type Mode = {
   href: string;
@@ -30,10 +31,9 @@ const MODES: Mode[] = [
   {
     href: "/league",
     title: "Liga",
-    desc: "Round-robin antar anggota, klasemen otomatis, tenggat per ronde.",
+    desc: "Daftar, jadwal diacak otomatis, room dibuka sebelum jam main, klasemen langsung.",
     icon: "♛",
-    ready: false,
-    phase: "Fase 3",
+    ready: true,
   },
   {
     href: "/ai",
@@ -56,6 +56,10 @@ export default function LobbyPage() {
             Pilih mode permainan. Mode yang masih berlabel fase sedang dibangun.
           </p>
         </section>
+
+        <Suspense fallback={null}>
+          <LeagueAlerts />
+        </Suspense>
 
         <Suspense fallback={null}>
           <ActiveGames />

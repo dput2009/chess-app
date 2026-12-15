@@ -1,0 +1,160 @@
+"use client";
+
+import { useState } from "react";
+import type { PlayerInfo } from "@/lib/online";
+import type { LeagueRow, MemberRow } from "@/lib/league/types";
+import { isoToWibInput, wibInputToIso } from "@/lib/league/time";
+
+interface Props {
+  league: LeagueRow;
+  members: MemberRow[];
+  allPlayers: PlayerInfo[] | null;
+  busy: boolean;
+  onLoadPlayers: () => void;
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
+}
+
+const field = "w-full rounded-lg border border-line bg-ink px-3 py-2.5 text-base sm:py-2 sm:text-sm";
+const btn = "rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm transition hover:border-muted disabled:opacity-40 sm:py-2";
+
+/** Alat pengelola sebelum liga dimulai: peserta, jadwal, acak, publikasi, batal. */
+export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers, rpc }: Props) {
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [pick, setPick] = useState("");
+  const memberIds = new Set(members.map((m) => m.player_id));
+  const candidates = (allPlayers ?? []).filter((p) => !memberIds.has(p.id));
+  const count = members.filter((m) => m.status === "registered").length;
+  const id = league.id;
+
+  return (
+    <section className="rounded-2xl border border-gold/40 bg-surface">
+      <header className="border-b border-line px-4 py-3">
+        <h2 className="font-semibold">Panel pengelola</h2>
+        <p className="text-xs text-muted">
+          {league.status === "registration"
+            ? "Buat jadwal kapan saja — pendaftaran otomatis ditutup. Jadwal masih bisa diacak ulang sebelum dipublikasikan."
+            : "Periksa jadwal di bawah. Acak ulang bila perlu, lalu publikasikan. Setelah publikasi jadwal terkunci."}
+        </p>
+      </header>
+
+      <div className="grid gap-2 p-4 sm:grid-cols-2">
+        <button
+          type="button"
+          disabled={busy || count < 2}
+          onClick={() => void rpc("generate_league_schedule", { p_league_id: id })}
+          className={`${btn} ${league.status === "registration" ? "border-gold bg-gold font-semibold text-ink hover:border-gold" : ""}`}
+        >
+          {league.status === "registration" ? `🎲 Acak & buat jadwal (${count} peserta)` : "🎲 Acak ulang jadwal"}
+        </button>
+        {league.status === "pairing" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void rpc("publish_league", { p_league_id: id })}
+            className={`${btn} border-gold bg-gold font-semibold text-ink hover:border-gold`}
+          >
+            ✓ Publikasikan & kunci jadwal
+          </button>
+        )}
+      </div>
+
+      <details className="border-t border-line" onToggle={(e) => e.currentTarget.open && onLoadPlayers()}>
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Tambah peserta manual</summary>
+        <div className="flex gap-2 px-4 pb-4">
+          <select value={pick} onChange={(e) => setPick(e.target.value)} className={field}>
+            <option value="">{allPlayers === null ? "Memuat…" : candidates.length ? "Pilih pemain…" : "Semua pemain sudah ikut"}</option>
+            {candidates.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.display_name} (@{p.username})
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={busy || !pick}
+            onClick={() => {
+              void rpc("set_league_member", { p_league_id: id, p_player_id: pick, p_member: true });
+              setPick("");
+            }}
+            className="shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-ink disabled:opacity-40"
+          >
+            Tambah
+          </button>
+        </div>
+        {league.status === "pairing" && (
+          <p className="px-4 pb-4 text-xs text-muted">Mengubah peserta akan menghapus jadwal yang sudah diacak.</p>
+        )}
+      </details>
+
+      <details className="border-t border-line">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Ubah jadwal & aturan room</summary>
+        <form
+          className="grid gap-3 px-4 pb-4 sm:grid-cols-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            void rpc("update_league_schedule", {
+              p_league_id: id,
+              p_registration_until: wibInputToIso(String(fd.get("registration_until"))),
+              p_first_round_at: wibInputToIso(String(fd.get("first_round_at"))),
+              p_round_interval_days: league.schedule_mode === "dated" ? Number(fd.get("interval_days")) : null,
+              p_open_before_min: Number(fd.get("open_before_min")),
+              p_grace_min: Number(fd.get("grace_min")),
+            });
+          }}
+        >
+          <label className="text-xs text-muted">
+            Batas pendaftaran (WIB)
+            <input name="registration_until" type="datetime-local" required defaultValue={isoToWibInput(league.registration_until)} className={`${field} mt-1`} />
+          </label>
+          <label className="text-xs text-muted">
+            {league.schedule_mode === "dated" ? "Ronde 1 mulai (WIB)" : "Sesi mulai (WIB)"}
+            <input name="first_round_at" type="datetime-local" required defaultValue={isoToWibInput(league.first_round_at)} className={`${field} mt-1`} />
+          </label>
+          {league.schedule_mode === "dated" && (
+            <label className="text-xs text-muted">
+              Jarak antar ronde (hari)
+              <input name="interval_days" type="number" min={1} max={30} defaultValue={league.round_interval_days ?? 7} className={`${field} mt-1`} />
+            </label>
+          )}
+          <label className="text-xs text-muted">
+            Room dibuka sebelum mulai (menit)
+            <input name="open_before_min" type="number" min={5} max={120} defaultValue={league.open_before_min} className={`${field} mt-1`} />
+          </label>
+          <label className="text-xs text-muted">
+            Toleransi telat (menit)
+            <input name="grace_min" type="number" min={2} max={30} defaultValue={league.grace_min} className={`${field} mt-1`} />
+          </label>
+          <div className="flex items-end">
+            <button disabled={busy} className="w-full rounded-lg bg-gold px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-40">
+              Simpan jadwal
+            </button>
+          </div>
+        </form>
+      </details>
+
+      <div className="border-t border-line p-4">
+        {confirmCancel ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 p-3 text-sm">
+            <span className="flex-1">Batalkan liga ini? Pendaftaran & jadwal dihapus, tidak bisa dikembalikan.</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void rpc("cancel_league", { p_league_id: id })}
+              className="rounded-lg bg-danger px-4 py-2 font-medium text-white"
+            >
+              Ya, batalkan
+            </button>
+            <button type="button" onClick={() => setConfirmCancel(false)} className="rounded-lg border border-line px-4 py-2">
+              Tidak
+            </button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmCancel(true)} className="text-sm text-muted hover:text-danger">
+            Batalkan liga…
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

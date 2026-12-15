@@ -13,10 +13,13 @@ export function AppHeader() {
             <span className="hidden font-display text-xl font-semibold tracking-tight sm:inline">Bidak</span>
           </Link>
           <nav className="flex items-center gap-1 text-sm">
-            <Link href="/" className="rounded-lg px-3 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:px-2.5 sm:py-1.5">
+            <Link href="/" className="rounded-lg px-2.5 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:py-1.5">
               Main
             </Link>
-            <Link href="/history" className="rounded-lg px-3 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:px-2.5 sm:py-1.5">
+            <Link href="/league" className="rounded-lg px-2.5 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:py-1.5">
+              Liga
+            </Link>
+            <Link href="/history" className="rounded-lg px-2.5 py-2.5 text-muted transition hover:bg-surface hover:text-text sm:py-1.5">
               Riwayat
             </Link>
           </nav>
