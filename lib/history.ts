@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import type { PackedEval } from "@/lib/analysis/accuracy";
 import type { GameResult, Termination } from "@/lib/chess/status";
 
 export type HistoryKind = "offline" | "online";
@@ -128,6 +129,29 @@ export interface ReplayData {
   termination: Termination | null;
   playedAt: string;
   orientation: "white" | "black";
+  /** Game sudah selesai: hanya game selesai yang boleh dianalisis engine. */
+  finished: boolean;
+}
+
+export interface SavedAnalysis {
+  /** Saya boleh melihat/membuat analisis game ini (pemainnya, anggota liganya, admin, atau pemilik game offline). */
+  allowed: boolean;
+  canReplace: boolean;
+  evals: PackedEval[] | null;
+  analyzedBy: string | null;
+}
+
+/** Analisis engine tersimpan. Hak akses diputuskan database. */
+export async function getSavedAnalysis(kind: HistoryKind, id: string): Promise<SavedAnalysis> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("get_game_analysis", { p_kind: kind, p_id: id });
+  const a = data as { allowed: boolean; can_replace?: boolean; evals?: PackedEval[] | null; analyzed_by?: string | null } | null;
+  return {
+    allowed: a?.allowed ?? false,
+    canReplace: a?.can_replace ?? false,
+    evals: a?.evals ?? null,
+    analyzedBy: a?.analyzed_by ?? null,
+  };
 }
 
 /** Data replay game online (anggota boleh membaca semua game — RLS). */
@@ -138,12 +162,12 @@ export async function getOnlineReplay(id: string): Promise<ReplayData | null> {
   const { data } = await supabase
     .from("games")
     .select(
-      "white_id, black_id, pgn, result, termination, base_ms, inc_ms, ended_at, created_at, league_fixture_id, white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name)",
+      "status, white_id, black_id, pgn, result, termination, base_ms, inc_ms, ended_at, created_at, league_fixture_id, white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name)",
     )
     .eq("id", id)
     .maybeSingle();
   if (!data) return null;
-  const g = data as unknown as OnlineRow & { pgn: string };
+  const g = data as unknown as OnlineRow & { pgn: string; status: string };
   const white = g.white?.display_name ?? "Putih";
   const black = g.black?.display_name ?? "Hitam";
   return {
@@ -155,6 +179,7 @@ export async function getOnlineReplay(id: string): Promise<ReplayData | null> {
     termination: g.termination,
     playedAt: g.ended_at ?? g.created_at,
     orientation: g.black_id === me ? "black" : "white",
+    finished: g.status === "finished",
   };
 }
 
@@ -178,5 +203,6 @@ export async function getOfflineReplay(id: string): Promise<ReplayData | null> {
     termination: g.termination,
     playedAt: g.created_at,
     orientation: g.player_color ?? "white",
+    finished: true,
   };
 }

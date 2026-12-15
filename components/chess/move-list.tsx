@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { MOVE_CLASS, type MoveClass } from "@/lib/analysis/accuracy";
+import { MARK_COLOR } from "@/lib/analysis/colors";
 
 interface Props {
   sans: string[];
@@ -9,10 +11,23 @@ interface Props {
   onSelectPly: (ply: number) => void;
   /** "strip" = satu baris geser horizontal (untuk HP). */
   variant?: "list" | "strip";
+  /** Penilaian per langkah dari analisis (indeks 0 = langkah pertama). */
+  marks?: MoveClass[];
+}
+
+/** Simbol ?? / ? / ?! di belakang langkah yang keliru. */
+function Glyph({ cls }: { cls: MoveClass | undefined }) {
+  const glyph = cls ? MOVE_CLASS[cls].glyph : "";
+  if (!cls || !glyph) return null;
+  return (
+    <span className="font-semibold" style={{ color: MARK_COLOR[cls] }} title={MOVE_CLASS[cls].label}>
+      {glyph}
+    </span>
+  );
 }
 
 /** Daftar langkah berpasangan (1. e4 e5) dengan sorotan langkah yang sedang dilihat. */
-export function MoveList({ sans, viewPly, onSelectPly, variant = "list" }: Props) {
+export function MoveList({ sans, viewPly, onSelectPly, variant = "list", marks }: Props) {
   const activeRef = useRef<HTMLButtonElement | null>(null);
   const stripRef = useRef<HTMLOListElement | null>(null);
 
@@ -24,7 +39,13 @@ export function MoveList({ sans, viewPly, onSelectPly, variant = "list" }: Props
       const strip = stripRef.current;
       if (strip) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
     } else {
-      el.scrollIntoView({ block: "nearest" });
+      // Gulir wadah daftar saja (induk <ol>), bukan panel atau halaman di luarnya.
+      const box = el.closest("ol")?.parentElement;
+      if (!box) return;
+      const b = box.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
+      else if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
     }
   }, [viewPly, variant, sans.length]);
 
@@ -54,6 +75,7 @@ export function MoveList({ sans, viewPly, onSelectPly, variant = "list" }: Props
                 }`}
               >
                 {san}
+                <Glyph cls={marks?.[i]} />
               </button>
             </li>
           );
@@ -78,6 +100,7 @@ export function MoveList({ sans, viewPly, onSelectPly, variant = "list" }: Props
         }`}
       >
         {m.san}
+        <Glyph cls={marks?.[m.ply - 1]} />
       </button>
     ) : (
       <span />

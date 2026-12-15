@@ -78,8 +78,11 @@ export class StockfishEngine {
     await this.isReady();
   }
 
-  /** Cari langkah terbaik dari posisi awal + daftar langkah UCI (riwayat penuh → engine tahu pengulangan). */
-  async search(opts: { moves: string[]; depth: number; movetimeMs: number }): Promise<SearchResult> {
+  /**
+   * Cari langkah terbaik dari posisi awal + daftar langkah UCI (riwayat penuh → engine tahu pengulangan).
+   * Tanpa movetimeMs, pencarian hanya dibatasi kedalaman (hasil deterministik, dipakai analisis).
+   */
+  async search(opts: { moves: string[]; depth: number; movetimeMs?: number }): Promise<SearchResult> {
     await this.ready;
     if (this.searching) {
       this.send("stop");
@@ -99,7 +102,7 @@ export class StockfishEngine {
     });
     this.searching = run;
     this.send(`position startpos${opts.moves.length ? ` moves ${opts.moves.join(" ")}` : ""}`);
-    this.send(`go depth ${opts.depth} movetime ${opts.movetimeMs}`);
+    this.send(`go depth ${opts.depth}${opts.movetimeMs ? ` movetime ${opts.movetimeMs}` : ""}`);
     const result = await run;
     if (this.searching === run) this.searching = null;
     return result;

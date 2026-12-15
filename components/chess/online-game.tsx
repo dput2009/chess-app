@@ -638,6 +638,12 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
             <RematchButton rematch={rematch} me={me} busy={busy} onRematch={doRematch} />
           )}
 
+          {game.status === "finished" && (isPlayer || league) && (
+            <Link href={`/history/online/${id}`} className={`${btn} col-span-2 text-center`}>
+              Lihat ulang &amp; analisis
+            </Link>
+          )}
+
           {(game.status === "finished" || game.status === "aborted") && (
             <Link href={league ? `/league/${league.id}` : "/challenge"} className={`${btn} col-span-2 text-center`}>
               {league ? "← Kembali ke liga" : "Tantangan baru"}

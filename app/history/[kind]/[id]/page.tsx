@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/app-header";
 import { GameReplay } from "@/components/chess/game-replay";
-import { getOfflineReplay, getOnlineReplay } from "@/lib/history";
+import { getMyActiveGameId } from "@/lib/active-game";
+import { getOfflineReplay, getOnlineReplay, getSavedAnalysis } from "@/lib/history";
 
 export const metadata: Metadata = { title: "Putar ulang" };
 
@@ -32,7 +33,11 @@ async function Replay({ params }: { params: PageProps<"/history/[kind]/[id]">["p
   const { kind, id } = await params;
   if (!UUID.test(id) || (kind !== "offline" && kind !== "online")) notFound();
 
-  const data = kind === "offline" ? await getOfflineReplay(id) : await getOnlineReplay(id);
+  const [data, analysis, activeGameId] = await Promise.all([
+    kind === "offline" ? getOfflineReplay(id) : getOnlineReplay(id),
+    getSavedAnalysis(kind, id),
+    getMyActiveGameId(),
+  ]);
   if (!data) notFound();
 
   return (
@@ -45,6 +50,11 @@ async function Replay({ params }: { params: PageProps<"/history/[kind]/[id]">["p
       result={data.result}
       termination={data.termination}
       orientation={data.orientation}
+      analysis={
+        data.finished && analysis.allowed
+          ? { kind, id, saved: analysis.evals, analyzedBy: analysis.analyzedBy, canReplace: analysis.canReplace, activeGameId }
+          : null
+      }
     />
   );
 }

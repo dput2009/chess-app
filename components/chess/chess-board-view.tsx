@@ -17,6 +17,8 @@ interface Props {
   /** Warna yang boleh digerakkan pengguna saat ini; null = papan terkunci. */
   movableColor: "w" | "b" | "both" | null;
   lastMove?: { from: string; to: string } | null;
+  /** Panah saran (mis. langkah terbaik menurut analisis). */
+  arrow?: { from: string; to: string } | null;
   /** Kembalikan true bila langkah diterima. */
   onMove: (move: BoardMove) => boolean;
 }
@@ -25,9 +27,10 @@ const LAST_MOVE_BG = "rgba(224, 168, 79, 0.38)";
 const SELECTED_BG = "rgba(224, 168, 79, 0.62)";
 const DOT = "radial-gradient(circle, rgba(15,17,21,.32) 22%, transparent 24%)";
 const RING = "radial-gradient(circle, transparent 58%, rgba(15,17,21,.32) 60%)";
+const ARROW = "#6cc08b";
 const CHECK = "radial-gradient(circle, rgba(229,96,77,.95) 0%, rgba(229,96,77,.55) 35%, transparent 72%)";
 
-export function ChessBoardView({ fen, orientation, movableColor, lastMove, onMove }: Props) {
+export function ChessBoardView({ fen, orientation, movableColor, lastMove, arrow, onMove }: Props) {
   const [selected, setSelected] = useState<Square | null>(null);
   const [pending, setPending] = useState<{ from: string; to: string } | null>(null);
   // Reset pilihan saat posisi berubah (pola "adjust state on prop change" React).
@@ -96,6 +99,13 @@ export function ChessBoardView({ fen, orientation, movableColor, lastMove, onMov
     return s;
   }, [lastMove, position, selected, targets, turn]);
 
+  const arrowFrom = arrow?.from;
+  const arrowTo = arrow?.to;
+  const arrows = useMemo(
+    () => (arrowFrom && arrowTo ? [{ startSquare: arrowFrom, endSquare: arrowTo, color: ARROW }] : []),
+    [arrowFrom, arrowTo],
+  );
+
   return (
     <div className="relative w-full select-none touch-none">
       <Chessboard
@@ -112,6 +122,7 @@ export function ChessBoardView({ fen, orientation, movableColor, lastMove, onMov
           dropSquareStyle: { boxShadow: "inset 0 0 0 4px rgba(224,168,79,.8)" },
           animationDurationInMs: 160,
           allowDrawingArrows: true,
+          arrows,
           canDragPiece: ({ piece }) => canMove && piece.pieceType[0] === turn,
           onPieceDrag: ({ square }) => square && setSelected(square as Square),
           onPieceDrop: ({ sourceSquare, targetSquare }) =>

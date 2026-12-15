@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Chess } from "chess.js";
+import { AnalysisPanel, type AnalysisInfo } from "./analysis-panel";
 import { BoardThemePicker } from "./board-theme-picker";
 import { ChessBoardView } from "./chess-board-view";
 import { MoveList } from "./move-list";
 import { PlayerBar } from "./player-bar";
+import { formatEval, reviewGame, unpackEvals, type Eval } from "@/lib/analysis/accuracy";
 import { replayPgn } from "@/lib/chess/pgn";
 import { materialInfo } from "@/lib/chess/material";
 import { describeOutcome, type GameResult, type Termination } from "@/lib/chess/status";
@@ -20,6 +22,8 @@ interface Props {
   result: GameResult | "*";
   termination: Termination | null;
   orientation: "white" | "black";
+  /** null = game belum selesai atau saya tidak berhak melihat analisisnya. */
+  analysis: AnalysisInfo | null;
 }
 
 /** Pemutar ulang game tersimpan: papan read-only + navigasi langkah. */
@@ -36,6 +40,12 @@ export function GameReplay(props: Props) {
   const [ply, setPly] = useState(total);
   const [orientation, setOrientation] = useState(props.orientation);
   const [copied, setCopied] = useState(false);
+  const [evals, setEvals] = useState<Eval[] | null>(() => (props.analysis?.saved ? unpackEvals(props.analysis.saved) : null));
+
+  const uci = useMemo(() => parsed?.history.map((m) => m.lan) ?? [], [parsed]);
+  const sans = useMemo(() => parsed?.history.map((m) => m.san) ?? [], [parsed]);
+  const review = useMemo(() => (evals && evals.length === uci.length + 1 ? reviewGame(evals, uci) : null), [evals, uci]);
+  const marks = useMemo(() => review?.moves.map((m) => m.cls), [review]);
 
   const goTo = useCallback((p: number) => setPly(Math.max(0, Math.min(total, p))), [total]);
 
@@ -57,6 +67,12 @@ export function GameReplay(props: Props) {
   const fen = parsed.fens[ply];
   const material = materialInfo(new Chess(fen));
   const last = ply > 0 ? parsed.history[ply - 1] : null;
+  const reviewed = review && ply > 0 ? review.moves[ply - 1] : null;
+  const better = reviewed && reviewed.cls !== "best" ? (evals?.[ply - 1].best ?? null) : null;
+  const betterMove = better ? { from: better.slice(0, 2), to: better.slice(2, 4), promotion: better[4] } : null;
+  const betterSan = betterMove ? new Chess(parsed.fens[ply - 1]).move(betterMove).san : null;
+  // Panah hanya untuk langkah yang keliru, supaya papan tidak ramai
+  const arrow = betterMove && reviewed?.cls !== "good" ? { from: betterMove.from, to: betterMove.to } : null;
   const top = orientation === "white" ? "b" : "w";
   const bottom = top === "w" ? "b" : "w";
   const bar = (c: "w" | "b") => (
@@ -79,25 +95,35 @@ export function GameReplay(props: Props) {
     <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-3 px-2 py-2 sm:px-3 sm:py-4 phone-land:grid-cols-[auto_minmax(0,1fr)] phone-land:py-2 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:px-4 lg:py-6">
       <section className="mx-auto w-full min-w-0 max-w-[min(100%,calc(100dvh-10rem))] phone-land:w-[calc(100dvh-8rem)] phone-land:max-w-none">
         {bar(top)}
+        {review && evals && (
+          <div className="mb-1.5 flex items-center gap-2" role="img" aria-label={`Evaluasi ${formatEval(evals[ply])}, peluang menang Putih ${Math.round(review.wins[ply])}%`}>
+            <div className="h-2 flex-1 overflow-hidden rounded-full border border-line bg-ink">
+              <div className="h-full bg-text transition-[width] duration-200" style={{ width: `${review.wins[ply]}%` }} />
+            </div>
+            <span className="tabular w-11 text-right text-xs font-semibold">{formatEval(evals[ply])}</span>
+          </div>
+        )}
         <ChessBoardView
           fen={fen}
           orientation={orientation}
           movableColor={null}
           lastMove={last ? { from: last.from, to: last.to } : null}
+          arrow={arrow}
           onMove={() => false}
         />
         {bar(bottom)}
       </section>
 
-      <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
-        <div className="border-b border-line px-4 py-3">
+      <aside className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
+        {/* HP: langkah, navigasi, dan analisis tepat di bawah papan; judul & hasil menyusul */}
+        <div className="max-lg:order-3 border-b border-line px-4 py-3">
           <Link href="/history" className="text-xs text-muted hover:text-text">
             ← Riwayat
           </Link>
           <h1 className="mt-1 font-semibold">{props.title}</h1>
           <p className="text-xs text-muted">{props.subtitle}</p>
         </div>
-        <div className="border-b border-line bg-gold/10 px-4 py-3">
+        <div className="max-lg:order-3 border-b border-line bg-gold/10 px-4 py-3">
           <div className="text-xs uppercase tracking-wider text-gold">Hasil · {props.result}</div>
           <div className="mt-0.5 font-medium">
             {props.result !== "*" && props.termination
@@ -105,14 +131,31 @@ export function GameReplay(props: Props) {
               : "Tidak selesai"}
           </div>
         </div>
+        {props.analysis && (
+          <div className="max-lg:order-2">
+            <AnalysisPanel
+              info={props.analysis}
+              uci={uci}
+              sans={sans}
+              evals={evals}
+              review={review}
+              onEvals={setEvals}
+              bestSan={betterSan}
+              whiteName={props.whiteName}
+              blackName={props.blackName}
+              ply={ply}
+              onSelectPly={goTo}
+            />
+          </div>
+        )}
         {/* HP: strip horizontal ringkas; desktop: daftar vertikal */}
-        <div className="border-b border-line lg:hidden">
-          <MoveList variant="strip" sans={parsed.history.map((m) => m.san)} viewPly={ply} onSelectPly={goTo} />
+        <div className="order-1 border-b border-line lg:hidden">
+          <MoveList variant="strip" sans={sans} marks={marks} viewPly={ply} onSelectPly={goTo} />
         </div>
         <div className="hidden min-h-40 flex-1 overflow-y-auto py-2 lg:block">
-          <MoveList sans={parsed.history.map((m) => m.san)} viewPly={ply} onSelectPly={goTo} />
+          <MoveList sans={sans} marks={marks} viewPly={ply} onSelectPly={goTo} />
         </div>
-        <div className="grid grid-cols-4 gap-1 border-t border-line p-2">
+        <div className="grid grid-cols-4 gap-1 border-line p-2 max-lg:order-1 max-lg:border-b lg:sticky lg:bottom-0 lg:z-10 lg:border-t lg:bg-surface">
           {[
             ["Awal", "⏮", 0, ply === 0],
             ["Sebelumnya", "◀", ply - 1, ply === 0],
@@ -132,7 +175,7 @@ export function GameReplay(props: Props) {
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-2 gap-2 border-t border-line p-3 text-sm">
+        <div className="grid grid-cols-2 gap-2 border-line p-3 text-sm max-lg:order-4 lg:border-t">
           <BoardThemePicker className="order-last col-span-2" />
           <button
             type="button"

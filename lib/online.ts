@@ -123,6 +123,9 @@ const ERRORS: Record<string, string> = {
   BAD_COMMENT: "Komentar 1–300 karakter.",
   GAME_NOT_FOUND: "Game tidak ditemukan.",
   COMMENTS_CLOSED: "Komentar dibuka setelah game dimulai.",
+  ANALYSIS_NOT_ALLOWED: "Analisis hanya untuk pemain game ini atau anggota liganya.",
+  GAME_NOT_FINISHED: "Game belum selesai, jadi belum bisa dianalisis.",
+  BAD_ANALYSIS: "Hasil analisis tidak valid dan tidak disimpan.",
   COMMENTS_DISABLED: "Komentar dinonaktifkan untuk game ini.",
   COMMENT_TOO_FAST: "Terlalu cepat. Tunggu sebentar sebelum berkomentar lagi.",
 };
