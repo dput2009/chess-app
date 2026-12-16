@@ -7,7 +7,7 @@ import { useNow } from "@/lib/use-now";
 import { useOrigin } from "@/lib/use-origin";
 import { friendlyError, timeControlLabel, type PlayerInfo } from "@/lib/online";
 import { computeStandings } from "@/lib/league/standings";
-import { fixturePhase, formatCountdown, formatDateTime } from "@/lib/league/time";
+import { fixturePhase, formatCountdown, formatDateTime, nightCount } from "@/lib/league/time";
 import {
   FIXTURE_COLUMNS,
   LEAGUE_COLUMNS,
@@ -149,14 +149,14 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
             <p className="mt-1 text-sm text-muted">
               {timeControlLabel(league.base_ms, league.inc_ms)} ·{" "}
               {league.double_round_robin ? "double round-robin" : "round-robin"} ·{" "}
-              {league.schedule_mode === "dated"
-                ? `ronde tiap ${league.round_interval_days === 7 ? "minggu" : `${league.round_interval_days} hari`}`
-                : "satu sesi"}{" "}
+              {league.schedule_mode === "dated" ? scheduleSummary(league, fixtures) : "satu sesi"}{" "}
               · pengelola {players[league.created_by]?.display_name ?? "—"}
             </p>
             <p className="mt-0.5 text-sm text-muted">
-              {league.schedule_mode === "dated" ? "Ronde 1" : "Sesi"}: {formatDateTime(league.first_round_at)} · room dibuka{" "}
-              {league.open_before_min} mnt sebelumnya · toleransi {league.grace_min} mnt
+              {league.schedule_mode === "dated" ? (league.rounds_per_night > 1 ? "Malam 1" : "Ronde 1") : "Sesi"}:{" "}
+              {formatDateTime(league.first_round_at)} · room dibuka {league.open_before_min} mnt sebelumnya · toleransi{" "}
+              {league.grace_min} mnt
+              {league.schedule_mode === "dated" && league.rounds_per_night > 1 && ` · jeda antar game ${league.session_break_min} mnt`}
             </p>
             {league.description && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{league.description}</p>}
           </div>
@@ -395,7 +395,12 @@ function MyPanel({
             {myNext.white_id === me ? "♔ Putih" : "♚ Hitam"} vs {players[opponentId]?.display_name ?? "lawan"}
           </div>
           <div className="text-sm text-muted">
-            {phase?.kind === "waiting_previous" && "Dimulai setelah ronde sebelumnya selesai."}
+            {phase?.kind === "waiting_previous" &&
+              (myNext.chain_after
+                ? `Dibuka ${league.session_break_min} mnt setelah game Anda dan lawan sebelumnya selesai${
+                    Date.parse(myNext.chain_after) > now! ? ` (paling cepat ${formatDateTime(myNext.chain_after)})` : ""
+                  }.`
+                : "Dimulai setelah ronde sebelumnya selesai.")}
             {phase?.kind === "before_open" && `Room dibuka dalam ${formatCountdown(phase.opensAt - now!)} · ${formatDateTime(myNext.scheduled_at!)}`}
             {phase?.kind === "open" &&
               (now! < phase.startsAt
@@ -415,4 +420,13 @@ function MyPanel({
       </div>
     </div>
   );
+}
+
+function scheduleSummary(league: LeagueRow, fixtures: FixtureRow[]): string {
+  const days = league.round_interval_days ?? 7;
+  const every = days === 1 ? "tiap hari" : days === 7 ? "tiap minggu" : `tiap ${days} hari`;
+  const rounds = fixtures.reduce((m, f) => Math.max(m, f.round), 0);
+  if (league.rounds_per_night <= 1) return `ronde ${every}`;
+  const nights = rounds > 0 ? ` · ${nightCount(rounds, league.rounds_per_night)} malam` : "";
+  return `${league.rounds_per_night} ronde per malam, ${every}${nights}`;
 }

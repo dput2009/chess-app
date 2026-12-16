@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { PlayerInfo } from "@/lib/online";
 import { FIXTURE_STATUS_LABEL, type FixtureRow, type LeagueRow } from "@/lib/league/types";
-import { formatDateTime, formatTime, isoToWibInput, wibInputToIso } from "@/lib/league/time";
+import { formatDateTime, formatTime, isoToWibInput, nightOf, nightStartIso, wibInputToIso } from "@/lib/league/time";
 
 interface Props {
   league: LeagueRow;
@@ -18,7 +18,7 @@ interface Props {
   onReschedule: (fixtureId: string, iso: string) => void;
 }
 
-/** Jadwal per ronde. Fixture milik saya disorot dan punya tombol ke room. */
+/** Jadwal per malam & ronde. Fixture milik saya disorot dan punya tombol ke room. */
 export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, canManage, busy, onReschedule }: Props) {
   const rounds = new Map<number, FixtureRow[]>();
   for (const f of fixtures) rounds.set(f.round, [...(rounds.get(f.round) ?? []), f]);
@@ -26,45 +26,88 @@ export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, 
 
   if (rounds.size === 0) return <p className="px-4 py-6 text-center text-sm text-muted">Jadwal belum dibuat.</p>;
 
+  const perNight = league.schedule_mode === "dated" ? Math.max(1, league.rounds_per_night) : 1;
+  const nights = new Map<number, [number, FixtureRow[]][]>();
+  for (const entry of rounds.entries()) {
+    const n = perNight > 1 ? nightOf(entry[0], perNight) : entry[0];
+    nights.set(n, [...(nights.get(n) ?? []), entry]);
+  }
+
+  const roundBlock = ([round, list]: [number, FixtureRow[]], nightDay: string | null) => {
+    const playing = new Set(list.flatMap((f) => [f.white_id, f.black_id]));
+    const bye = scheduledPlayers.filter((id) => !playing.has(id));
+    const times = [...new Set(list.map((f) => f.scheduled_at).filter(Boolean))] as string[];
+    const chained = list.some((f) => !f.scheduled_at && f.chain_after);
+    const done = list.every((f) => ["done", "forfeit", "annulled"].includes(f.status));
+    const showTime = times.length > 1 || (times.length > 0 && chained);
+    const label =
+      times.length === 0
+        ? chained
+          ? `Setelah game sebelumnya selesai, +${league.session_break_min} mnt`
+          : league.schedule_mode === "session"
+            ? "Dibuka setelah ronde sebelumnya selesai"
+            : "Belum berjadwal"
+        : showTime
+          ? "Jam berbeda per pertandingan"
+          : nightDay && isoToWibInput(times[0]).slice(0, 10) === nightDay
+            ? formatTime(times[0])
+            : formatDateTime(times[0]);
+    return (
+      <div key={round}>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 className="font-semibold">
+            Ronde {round}
+            {done && <span className="ml-2 text-xs font-normal text-ok">✓ selesai</span>}
+          </h3>
+          <span className="text-xs text-muted">{label}</span>
+        </div>
+        <ul className="space-y-1.5">
+          {list.map((f) => (
+            <FixtureItem
+              key={f.id}
+              f={f}
+              name={name}
+              mine={f.white_id === me || f.black_id === me}
+              showTime={showTime}
+              nightDay={nightDay}
+              canReschedule={
+                canManage &&
+                (league.status === "active" || league.status === "pairing") &&
+                (f.status === "scheduled" || f.status === "open") &&
+                !f.game_id
+              }
+              busy={busy}
+              onReschedule={onReschedule}
+            />
+          ))}
+        </ul>
+        {bye.length > 0 && <p className="mt-1.5 text-xs text-muted">Istirahat (bye): {bye.map(name).join(", ")}</p>}
+      </div>
+    );
+  };
+
+  if (perNight === 1) {
+    return (
+      <ol className="divide-y divide-line">
+        {[...rounds.entries()].map((entry) => (
+          <li key={entry[0]} className="px-3 py-3 sm:px-4">
+            {roundBlock(entry, null)}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
   return (
     <ol className="divide-y divide-line">
-      {[...rounds.entries()].map(([round, list]) => {
-        const playing = new Set(list.flatMap((f) => [f.white_id, f.black_id]));
-        const bye = scheduledPlayers.filter((id) => !playing.has(id));
-        const times = [...new Set(list.map((f) => f.scheduled_at).filter(Boolean))] as string[];
-        const done = list.every((f) => ["done", "forfeit", "annulled"].includes(f.status));
+      {[...nights.entries()].map(([night, entries]) => {
+        const start = nightStartIso(league.first_round_at, league.round_interval_days ?? 1, night);
         return (
-          <li key={round} className="px-3 py-3 sm:px-4">
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h3 className="font-semibold">
-                Ronde {round}
-                {done && <span className="ml-2 text-xs font-normal text-ok">✓ selesai</span>}
-              </h3>
-              <span className="text-xs text-muted">
-                {times.length === 0
-                  ? league.schedule_mode === "session"
-                    ? "Dibuka setelah ronde sebelumnya selesai"
-                    : "Belum berjadwal"
-                  : times.length === 1
-                    ? formatDateTime(times[0])
-                    : `${formatDateTime(times[0])} (ada yang dijadwal ulang)`}
-              </span>
-            </div>
-            <ul className="space-y-1.5">
-              {list.map((f) => (
-                <FixtureItem
-                  key={f.id}
-                  f={f}
-                  name={name}
-                  mine={f.white_id === me || f.black_id === me}
-                  showTime={times.length > 1}
-                  canReschedule={canManage && league.status === "active" && (f.status === "scheduled" || f.status === "open") && !f.game_id}
-                  busy={busy}
-                  onReschedule={onReschedule}
-                />
-              ))}
-            </ul>
-            {bye.length > 0 && <p className="mt-1.5 text-xs text-muted">Istirahat (bye): {bye.map(name).join(", ")}</p>}
+          <li key={night} className="px-3 py-3 sm:px-4">
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gold">
+              Malam {night + 1} · {formatDateTime(start)}
+            </h3>
+            <div className="space-y-4">{entries.map((e) => roundBlock(e, isoToWibInput(start).slice(0, 10)))}</div>
           </li>
         );
       })}
@@ -77,6 +120,7 @@ function FixtureItem({
   name,
   mine,
   showTime,
+  nightDay,
   canReschedule,
   busy,
   onReschedule,
@@ -85,6 +129,7 @@ function FixtureItem({
   name: (id: string) => string;
   mine: boolean;
   showTime: boolean;
+  nightDay: string | null;
   canReschedule: boolean;
   busy: boolean;
   onReschedule: (fixtureId: string, iso: string) => void;
@@ -122,7 +167,12 @@ function FixtureItem({
           >
             {f.status === "forfeit" && f.result === "0-0" ? "WO ganda" : FIXTURE_STATUS_LABEL[f.status]}
           </span>
-          {showTime && f.scheduled_at && <span className="text-muted">{formatTime(f.scheduled_at)}</span>}
+          {showTime && f.scheduled_at && (
+            <span className="text-muted">
+              {nightDay && isoToWibInput(f.scheduled_at).slice(0, 10) !== nightDay ? formatDateTime(f.scheduled_at) : formatTime(f.scheduled_at)}
+            </span>
+          )}
+          {showTime && !f.scheduled_at && f.chain_after && <span className="text-muted">menunggu game sebelumnya</span>}
           {f.game_id ? (
             <Link href={`/game/${f.game_id}`} className="py-1 text-gold hover:underline">
               {f.status === "playing" ? "Tonton" : "Lihat game"}

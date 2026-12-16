@@ -76,11 +76,29 @@ export function LeagueForm({ defaults }: { defaults: { registrationUntil: string
         </div>
         {mode === "dated" && (
           <div>
-            <label htmlFor="interval_days" className={label}>Jarak antar ronde</label>
+            <label htmlFor="interval_days" className={label}>Jarak antar malam main</label>
             <select id="interval_days" name="interval_days" defaultValue="7" className={field}>
               {[1, 2, 3, 7, 14].map((d) => (
                 <option key={d} value={d}>{d === 1 ? "Tiap hari" : d === 7 ? "Tiap minggu (7 hari)" : d === 14 ? "Dua minggu sekali" : `Tiap ${d} hari`}</option>
               ))}
+            </select>
+          </div>
+        )}
+        {mode === "dated" && (
+          <div>
+            <label htmlFor="rounds_per_night" className={label}>Ronde per malam</label>
+            <select id="rounds_per_night" name="rounds_per_night" defaultValue="1" className={field}>
+              {[1, 2, 3, 4, 5, 6].map((r) => (
+                <option key={r} value={r}>{r === 1 ? "1 ronde (1 game per pemain)" : `${r} ronde (${r} game per pemain)`}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {mode === "dated" && (
+          <div>
+            <label htmlFor="break_min" className={label}>Jeda antar game di malam yang sama</label>
+            <select id="break_min" name="break_min" defaultValue="3" className={field}>
+              {[2, 3, 5, 10, 15].map((m) => <option key={m} value={m}>{m} menit</option>)}
             </select>
           </div>
         )}
@@ -132,6 +150,11 @@ export function LeagueForm({ defaults }: { defaults: { registrationUntil: string
       >
         {pending ? "Membuat liga…" : "Buat liga & buka pendaftaran"}
       </button>
+      <p className="text-center text-xs text-muted">
+        Bila lebih dari 1 ronde per malam: ronde pertama mulai di jam yang Anda pilih, game berikutnya dibuka begitu
+        kedua pemain selesai dengan game sebelumnya (setelah jeda). Pasangan yang sama tidak bertemu 2× di malam yang
+        sama.
+      </p>
       <p className="text-center text-xs text-muted">
         Jadwal belum dibuat sekarang. Setelah pendaftaran, Anda mengacak jadwal (tabel Berger) dan mempublikasikannya.
       </p>

@@ -100,6 +100,8 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
               p_round_interval_days: league.schedule_mode === "dated" ? Number(fd.get("interval_days")) : null,
               p_open_before_min: Number(fd.get("open_before_min")),
               p_grace_min: Number(fd.get("grace_min")),
+              p_rounds_per_night: league.schedule_mode === "dated" ? Number(fd.get("rounds_per_night")) : null,
+              p_session_break_min: Number(fd.get("break_min")),
             });
           }}
         >
@@ -113,10 +115,20 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
           </label>
           {league.schedule_mode === "dated" && (
             <label className="text-xs text-muted">
-              Jarak antar ronde (hari)
+              Jarak antar malam main (hari)
               <input name="interval_days" type="number" min={1} max={30} defaultValue={league.round_interval_days ?? 7} className={`${field} mt-1`} />
             </label>
           )}
+          {league.schedule_mode === "dated" && (
+            <label className="text-xs text-muted">
+              Ronde per malam
+              <input name="rounds_per_night" type="number" min={1} max={6} defaultValue={league.rounds_per_night} className={`${field} mt-1`} />
+            </label>
+          )}
+          <label className="text-xs text-muted">
+            Jeda antar game (menit)
+            <input name="break_min" type="number" min={1} max={30} defaultValue={league.session_break_min} className={`${field} mt-1`} />
+          </label>
           <label className="text-xs text-muted">
             Room dibuka sebelum mulai (menit)
             <input name="open_before_min" type="number" min={5} max={120} defaultValue={league.open_before_min} className={`${field} mt-1`} />
@@ -130,6 +142,12 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
               Simpan jadwal
             </button>
           </div>
+          {league.status === "pairing" && (
+            <p className="text-xs text-muted sm:col-span-2">
+              Menyimpan akan menghitung ulang jam semua pertandingan (jam yang diatur manual ikut terhapus). Mengubah
+              ronde per malam mengacak ulang jadwal.
+            </p>
+          )}
         </form>
       </details>
 

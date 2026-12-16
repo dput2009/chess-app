@@ -86,6 +86,21 @@ export function wibInputDaysFromNow(days: number, hour: number): string {
   return `${isoToWibInput(isoFromNow(days * 24)).slice(0, 10)}T${String(hour).padStart(2, "0")}:00`;
 }
 
+/** Malam ke berapa (0-based) sebuah ronde, bila ada R ronde per malam. */
+export function nightOf(round: number, roundsPerNight: number): number {
+  return Math.floor((round - 1) / Math.max(1, roundsPerNight));
+}
+
+/** Jumlah malam untuk seluruh ronde. */
+export function nightCount(totalRounds: number, roundsPerNight: number): number {
+  return totalRounds <= 0 ? 0 : nightOf(totalRounds, roundsPerNight) + 1;
+}
+
+/** Jam mulai malam ke-n (0-based) pada liga per tanggal. */
+export function nightStartIso(firstRoundAt: string, intervalDays: number, night: number): string {
+  return new Date(Date.parse(firstRoundAt) + night * intervalDays * 86_400_000).toISOString();
+}
+
 /** Perkiraan durasi game (untuk kalender): 2 × waktu dasar + 40 langkah × increment × 2. */
 export function estimatedGameMs(base_ms: number, inc_ms: number): number {
   return 2 * base_ms + 80 * inc_ms;

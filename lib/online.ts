@@ -106,6 +106,8 @@ const ERRORS: Record<string, string> = {
   START_IN_PAST: "Waktu ronde pertama sudah lewat. Ubah jadwal dulu.",
   FIXTURE_NOT_FOUND: "Pertandingan tidak ditemukan.",
   ROOM_NOT_OPEN: "Room belum dibuka.",
+  PLAYER_BUSY: "Jam itu bertabrakan dengan game lain salah satu pemain. Pilih jam lain.",
+  SCHEDULE_CONSTRAINT: "Jadwal tidak bisa disusun dengan ronde per malam ini. Kurangi ronde per malam.",
   FIXTURE_CLOSED: "Pertandingan ini sudah ditutup.",
   LEAGUE_NOT_ACTIVE: "Liga tidak sedang berjalan.",
   FINISH_CURRENT_GAME: "Selesaikan game yang sedang berjalan dulu.",

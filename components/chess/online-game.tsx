@@ -541,6 +541,9 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
           </div>
         )}
 
+        {/* Liga: game saya berikutnya malam ini */}
+        {game.status === "finished" && isPlayer && league && <NextLeagueGame leagueId={league.id} me={me} />}
+
         {/* Tawaran remis dari lawan */}
         {game.status === "active" && opponentOfferedDraw && (
           <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3 text-sm">
@@ -701,5 +704,80 @@ function RematchButton({
     <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink">
       ↻ Rematch (warna ditukar)
     </button>
+  );
+}
+
+type NextFixture = { id: string; round: number; status: string; white_id: string; black_id: string; scheduled_at: string | null; chain_after: string | null };
+
+/**
+ * Setelah game liga selesai: tampilkan pertandingan saya berikutnya malam ini.
+ * Room rangkaian dibuka server beberapa menit setelah kedua pemain bebas, jadi dicek ulang berkala.
+ */
+function NextLeagueGame({ leagueId, me }: { leagueId: string; me: string }) {
+  const supabase = useMemo(() => createClient(), []);
+  const [next, setNext] = useState<NextFixture | null>(null);
+  const [opponent, setOpponent] = useState<string | null>(null);
+
+  useEffect(() => {
+    let stopped = false;
+    let tries = 0;
+    async function load() {
+      tries += 1;
+      await supabase.rpc("touch_league", { p_league_id: leagueId });
+      const { data } = await supabase
+        .from("league_fixtures")
+        .select("id, round, status, white_id, black_id, scheduled_at, chain_after")
+        .eq("league_id", leagueId)
+        .or(`white_id.eq.${me},black_id.eq.${me}`)
+        .in("status", ["open", "playing", "scheduled"])
+        .order("round")
+        .limit(5);
+      if (stopped) return;
+      const list = (data ?? []) as NextFixture[];
+      // Hanya yang terbuka, sedang dimainkan, atau dirangkai malam ini (bukan jadwal malam lain)
+      const pick =
+        list.find((f) => f.status === "open" || f.status === "playing") ??
+        list.find((f) => f.status === "scheduled" && !f.scheduled_at && f.chain_after && Date.parse(f.chain_after) <= Date.now()) ??
+        null;
+      setNext(pick);
+      if (pick) {
+        const oppId = pick.white_id === me ? pick.black_id : pick.white_id;
+        const { data: p } = await supabase.from("profiles").select("display_name").eq("id", oppId).maybeSingle();
+        if (!stopped) setOpponent(p?.display_name ?? "lawan");
+      }
+    }
+    void load();
+    const t = window.setInterval(() => {
+      if (tries >= 30) window.clearInterval(t); // ±5 menit
+      else void load();
+    }, 10_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(t);
+    };
+  }, [leagueId, me, supabase]);
+
+  if (!next) return null;
+  const color = next.white_id === me ? "♔ Putih" : "♚ Hitam";
+  if (next.status === "scheduled") {
+    return (
+      <div className="border-b border-line px-4 py-3 text-sm">
+        <div className="text-xs uppercase tracking-wider text-muted">Game berikutnya malam ini · Ronde {next.round}</div>
+        <div className="mt-0.5">
+          {color} vs <b>{opponent ?? "…"}</b> — room dibuka begitu lawan selesai dengan game sebelumnya.
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="border-b border-line bg-gold/10 px-4 py-3">
+      <div className="text-xs uppercase tracking-wider text-gold">Game berikutnya · Ronde {next.round}</div>
+      <Link
+        href={`/match/${next.id}`}
+        className="mt-2 block rounded-xl bg-gold px-4 py-3 text-center font-semibold text-ink transition hover:bg-gold-strong"
+      >
+        {color} vs {opponent ?? "…"} — masuk room →
+      </Link>
+    </div>
   );
 }

@@ -36,6 +36,8 @@ export async function createLeagueAction(_prev: LeagueFormState, form: FormData)
     p_first_round_at: firstRoundAt,
     p_round_interval_days: mode === "dated" ? int(form.get("interval_days"), 7) : null,
     p_double_round_robin: form.get("double") === "on",
+    p_rounds_per_night: mode === "dated" ? int(form.get("rounds_per_night"), 1) : 1,
+    p_session_break_min: int(form.get("break_min"), 3),
     p_open_before_min: int(form.get("open_before_min"), 15),
     p_grace_min: int(form.get("grace_min"), 10),
     p_max_players: int(form.get("max_players"), 16),

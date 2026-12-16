@@ -18,6 +18,8 @@ export interface LeagueRow {
   registration_until: string;
   first_round_at: string;
   round_interval_days: number | null;
+  /** Ronde per malam (mode dated). Ronde ke-2 dst. dirangkai per pemain. */
+  rounds_per_night: number;
   session_break_min: number;
   open_before_min: number;
   grace_min: number;
@@ -28,7 +30,7 @@ export interface LeagueRow {
 }
 
 export const LEAGUE_COLUMNS =
-  "id, name, description, created_by, base_ms, inc_ms, double_round_robin, status, schedule_mode, registration_until, first_round_at, round_interval_days, session_break_min, open_before_min, grace_min, max_players, published_at, finished_at, created_at";
+  "id, name, description, created_by, base_ms, inc_ms, double_round_robin, status, schedule_mode, registration_until, first_round_at, round_interval_days, rounds_per_night, session_break_min, open_before_min, grace_min, max_players, published_at, finished_at, created_at";
 
 export interface MemberRow {
   league_id: string;
@@ -51,6 +53,8 @@ export interface FixtureRow {
   result: FixtureResult | null;
   opens_at: string | null;
   scheduled_at: string | null;
+  /** Dirangkai: dibuka paling cepat pada waktu ini, setelah kedua pemain bebas. */
+  chain_after: string | null;
   white_checkin_at: string | null;
   black_checkin_at: string | null;
   game_id: string | null;
@@ -58,7 +62,7 @@ export interface FixtureRow {
 }
 
 export const FIXTURE_COLUMNS =
-  "id, league_id, round, board, white_id, black_id, status, result, opens_at, scheduled_at, white_checkin_at, black_checkin_at, game_id, finished_at";
+  "id, league_id, round, board, white_id, black_id, status, result, opens_at, scheduled_at, chain_after, white_checkin_at, black_checkin_at, game_id, finished_at";
 
 export const LEAGUE_STATUS_LABEL: Record<LeagueStatus, string> = {
   registration: "Pendaftaran dibuka",

@@ -128,7 +128,11 @@ export function MatchRoom({ me, initial, league, players }: Props) {
         <div className="border-t border-line px-4 py-5 text-center">
           {phase === null && <div className="h-16" />}
           {phase?.kind === "waiting_previous" && (
-            <p className="text-muted">Ronde ini dibuka otomatis setelah semua game ronde sebelumnya selesai.</p>
+            <p className="text-muted">
+              {f.chain_after
+                ? `Room dibuka otomatis ${league.session_break_min} menit setelah kedua pemain selesai dengan game sebelumnya malam ini.`
+                : "Ronde ini dibuka otomatis setelah semua game ronde sebelumnya selesai."}
+            </p>
           )}
           {phase?.kind === "before_open" && (
             <>

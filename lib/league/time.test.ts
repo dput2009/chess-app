@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildIcs } from "./ics";
-import { fixturePhase, formatCountdown, formatDateTime, isoToWibInput, wibInputToIso } from "./time";
+import {
+  fixturePhase,
+  formatCountdown,
+  formatDateTime,
+  isoToWibInput,
+  nightCount,
+  nightOf,
+  nightStartIso,
+  wibInputToIso,
+} from "./time";
 
 describe("waktu WIB", () => {
   it("input datetime-local dibaca sebagai WIB", () => {
@@ -81,5 +90,28 @@ describe("buildIcs", () => {
     expect(ics).toContain("jangan telat");
     expect(ics.trimEnd().endsWith("END:VCALENDAR")).toBe(true);
     expect(ics.split("\r\n").every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
+  });
+});
+
+describe("ronde per malam", () => {
+  it("ronde dikelompokkan per malam", () => {
+    expect([1, 2, 3, 4, 5].map((r) => nightOf(r, 2))).toEqual([0, 0, 1, 1, 2]);
+    expect([1, 2, 3].map((r) => nightOf(r, 1))).toEqual([0, 1, 2]);
+    expect(nightOf(4, 0)).toBe(3); // R tidak valid → dianggap 1
+  });
+
+  it("jumlah malam: 18 ronde", () => {
+    expect(nightCount(18, 2)).toBe(9);
+    expect(nightCount(18, 3)).toBe(6);
+    expect(nightCount(18, 4)).toBe(5);
+    expect(nightCount(9, 2)).toBe(5);
+    expect(nightCount(0, 2)).toBe(0);
+  });
+
+  it("jam mulai malam ke-n", () => {
+    const first = wibInputToIso("2026-12-17T20:00")!;
+    expect(isoToWibInput(nightStartIso(first, 1, 0))).toBe("2026-12-17T20:00");
+    expect(isoToWibInput(nightStartIso(first, 1, 8))).toBe("2026-12-25T20:00");
+    expect(isoToWibInput(nightStartIso(first, 7, 1))).toBe("2026-12-24T20:00");
   });
 });
