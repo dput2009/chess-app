@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-export type ShoutKind = "start" | "check" | "resign";
+export type ShoutKind = "start" | "check" | "mate" | "resign";
 export type ShoutDetail = { kind: ShoutKind; ms: number };
 
 const TEXT: Record<ShoutKind, { big: string; small: string; icon: string }> = {
   start: { big: "ARE YOU READYYYY?!", small: "Permainan dimulai", icon: "♞" },
   check: { big: "SKAAAAKK!!", small: "Raja diserang", icon: "♚" },
+  mate: { big: "SKAK MAT!!", small: "Permainan selesai", icon: "♚" },
   resign: { big: "MENYERAAAH!", small: "Bendera putih dikibarkan", icon: "🏳️" },
 };
 
