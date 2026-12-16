@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { isStillLive, timeControlLabel } from "@/lib/online";
+import { clockState, formatClock, sideToMove } from "@/lib/chess/clock";
 import { isoFromNow } from "@/lib/league/time";
+import { Avatar } from "@/components/league/league-ui";
+import { MiniBoard } from "@/components/ui/mini-board";
+import { SectionTitle } from "@/components/ui/page-hero";
 
+type Person = { id: string; display_name: string; username: string; avatar_url: string | null };
 type Row = {
   id: string;
   status: string;
+  fen: string | null;
   ply: number;
   white_ms: number;
   black_ms: number;
@@ -14,8 +20,8 @@ type Row = {
   inc_ms: number;
   started_at: string | null;
   comments_enabled: boolean;
-  white: { display_name: string } | null;
-  black: { display_name: string } | null;
+  white: Person | null;
+  black: Person | null;
   fixture: { round: number; league: { name: string } | null } | null;
 };
 
@@ -26,10 +32,11 @@ export async function LiveGames({ limit = 5, compact = true }: { limit?: number;
   const me = claims?.claims?.sub;
   if (!me) return null;
 
+  const person = "id, display_name, username, avatar_url";
   const { data } = await supabase
     .from("games")
     .select(
-      "id, status, ply, white_ms, black_ms, last_move_at, base_ms, inc_ms, started_at, comments_enabled, white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name), fixture:league_fixtures!games_league_fixture_id_fkey(round, league:leagues(name))",
+      `id, status, fen, ply, white_ms, black_ms, last_move_at, base_ms, inc_ms, started_at, comments_enabled, white:profiles!games_white_id_fkey(${person}), black:profiles!games_black_id_fkey(${person}), fixture:league_fixtures!games_league_fixture_id_fkey(round, league:leagues(name))`,
     )
     .eq("status", "active")
     .neq("white_id", me)
@@ -44,45 +51,86 @@ export async function LiveGames({ limit = 5, compact = true }: { limit?: number;
 
   return (
     <section className="mb-10">
-      <div className="mb-3 flex items-baseline gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-wider text-muted">
-          <span className="size-2 animate-pulse rounded-full bg-danger" aria-hidden />
-          Sedang live
-        </h2>
-        {compact && games.length > limit && (
-          <Link href="/live" className="ml-auto text-sm text-gold hover:underline">
-            Lihat semua →
-          </Link>
-        )}
-      </div>
+      <SectionTitle
+        action={
+          compact && games.length > 0 ? (
+            <Link href="/live" className="text-sm text-gold hover:underline">
+              Lihat semua ({games.length}) →
+            </Link>
+          ) : null
+        }
+      >
+        <span className="relative flex size-2.5">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-danger opacity-60" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-danger" />
+        </span>
+        Sedang live
+      </SectionTitle>
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
-          Belum ada game yang sedang berlangsung. Buat tantangan dan bagikan tautannya!
-        </p>
+        <div className="rounded-2xl border border-dashed border-line px-4 py-14 text-center">
+          <div className="text-4xl opacity-60">👁</div>
+          <p className="mt-3 font-medium">Belum ada game yang sedang berlangsung</p>
+          <p className="mt-1 text-sm text-muted">Buat tantangan dan bagikan tautannya ke teman.</p>
+          <Link href="/challenge" className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-ink">
+            Tantang teman
+          </Link>
+        </div>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+        <ul className={compact ? "-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
           {shown.map((g) => (
-            <li key={g.id}>
-              <Link href={`/game/${g.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-surface-2">
-                <span className="text-xl text-gold" aria-hidden>
-                  👁
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">
-                    {g.white?.display_name ?? "Putih"} <span className="text-muted">vs</span> {g.black?.display_name ?? "Hitam"}
-                  </div>
-                  <div className="truncate text-xs text-muted">
-                    {g.fixture?.league ? `${g.fixture.league.name} · Ronde ${g.fixture.round} · ` : ""}
-                    {timeControlLabel(g.base_ms, g.inc_ms)} · {Math.ceil(g.ply / 2)} langkah
-                    {g.comments_enabled ? " · 💬 komentar" : ""}
-                  </div>
-                </div>
-                <span className="shrink-0 text-xs font-medium text-gold">Tonton</span>
-              </Link>
+            <li key={g.id} className={compact ? "w-64 shrink-0 snap-start" : ""}>
+              <LiveCard g={g} now={now} />
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function PlayerLine({ p, ms, side, toMove, running }: { p: Person | null; ms: number; side: "w" | "b"; toMove: boolean; running: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <Avatar player={p ?? undefined} size="sm" />
+      <span className={`min-w-0 flex-1 truncate text-sm ${toMove ? "font-semibold" : "text-text/85"}`}>{p?.display_name ?? (side === "w" ? "Putih" : "Hitam")}</span>
+      <span
+        className={`rounded-md px-1.5 py-0.5 font-mono text-xs tabular ${
+          ms < 30_000 ? "bg-danger text-white" : running ? "bg-gold text-ink" : side === "w" ? "bg-[#f2eee6]/90 text-ink" : "bg-ink text-text"
+        }`}
+      >
+        {formatClock(ms)}
+      </span>
+    </div>
+  );
+}
+
+function LiveCard({ g, now }: { g: Row; now: number }) {
+  const clock = clockState(g, now);
+  const turn = sideToMove(g.ply);
+  return (
+    <Link href={`/game/${g.id}`} className="group block h-full overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-gold/60 hover:shadow-xl hover:shadow-black/30">
+      <div className="relative bg-ink/50 p-3">
+        <MiniBoard fen={g.fen} />
+        <span className="absolute left-5 top-5 flex items-center gap-1.5 rounded-full bg-danger px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow">
+          <span className="size-1.5 animate-pulse rounded-full bg-white" />
+          Live
+        </span>
+        {g.fixture?.league && (
+          <span className="absolute right-5 top-5 max-w-[60%] truncate rounded-full bg-ink/80 px-2 py-0.5 text-[10px] font-medium text-gold backdrop-blur">
+            ♛ {g.fixture.league.name} · R{g.fixture.round}
+          </span>
+        )}
+      </div>
+      <div className="space-y-2 p-3">
+        <PlayerLine p={g.black} ms={clock.blackMs} side="b" toMove={turn === "b"} running={clock.running === "b"} />
+        <PlayerLine p={g.white} ms={clock.whiteMs} side="w" toMove={turn === "w"} running={clock.running === "w"} />
+        <div className="flex items-center gap-2 border-t border-line/60 pt-2 text-xs text-muted">
+          <span>⏱ {timeControlLabel(g.base_ms, g.inc_ms)}</span>
+          <span>· {Math.ceil(g.ply / 2)} langkah</span>
+          {g.comments_enabled && <span>· 💬</span>}
+          <span className="ml-auto font-medium text-gold transition group-hover:translate-x-0.5">Tonton →</span>
+        </div>
+      </div>
+    </Link>
   );
 }

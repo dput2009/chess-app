@@ -1,0 +1,96 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { Chess } from "chess.js";
+import type { ShoutDetail } from "@/components/shout-overlay";
+
+/**
+ * Suara game: "mulai" saat permainan dimulai, "skak" (acak dari dua rekaman) setiap ada langkah
+ * baru yang membuat raja diserang, "menyerah" saat salah satu pemain menyerah. Melihat langkah lama atau mundur langkah tidak berbunyi.
+ * Bisa dimatikan dengan localStorage "bidak:sound" = "off".
+ */
+const SOUNDS = { start: ["/sounds/start.m4a"], check: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], resign: ["/sounds/resign.m4a"] } as const;
+type Kind = keyof typeof SOUNDS;
+
+const cache = new Map<string, HTMLAudioElement>();
+
+function muted(): boolean {
+  try {
+    return localStorage.getItem("bidak:sound") === "off";
+  } catch {
+    return false;
+  }
+}
+
+function audioFor(src: string): HTMLAudioElement {
+  let audio = cache.get(src);
+  if (!audio) {
+    audio = new Audio(src);
+    audio.preload = "auto";
+    audio.volume = 0.85;
+    cache.set(src, audio);
+  }
+  return audio;
+}
+
+export function playSound(kind: Kind) {
+  if (typeof window === "undefined") return;
+  if (muted()) {
+    window.dispatchEvent(new CustomEvent<ShoutDetail>("bidak:shout", { detail: { kind, ms: 1500 } }));
+    return;
+  }
+  const list = SOUNDS[kind];
+  const src = list[Math.floor(Math.random() * list.length)];
+  const audio = audioFor(src);
+  audio.currentTime = 0;
+  // Teks besar ikut muncul (juga saat suara dimatikan atau autoplay ditolak browser).
+  const ms = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : 1500;
+  window.dispatchEvent(new CustomEvent<ShoutDetail>("bidak:shout", { detail: { kind, ms } }));
+  // Browser bisa menolak autoplay sebelum ada interaksi pengguna; abaikan saja.
+  void audio.play().catch(() => {});
+}
+
+function inCheck(fen: string): boolean {
+  try {
+    return new Chess(fen).inCheck();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param fen     posisi terkini (bukan posisi yang sedang dilihat di riwayat)
+ * @param ply     jumlah langkah posisi terkini
+ * @param started permainan sudah berjalan (online: status active; lawan komputer: sudah pilih warna/level)
+ * @param resigned permainan berakhir karena menyerah
+ */
+export function useGameSounds({ fen, ply, started, resigned = false }: { fen: string; ply: number; started: boolean; resigned?: boolean }) {
+  const prev = useRef<{ ply: number; started: boolean } | null>(null);
+  const prevResigned = useRef<boolean | null>(null);
+
+  // Muat semua suara di awal supaya langsung berbunyi dan durasinya diketahui (untuk teks).
+  useEffect(() => {
+    for (const list of Object.values(SOUNDS)) for (const src of list) audioFor(src).load();
+  }, []);
+
+  // Bunyi hanya saat berubah menjadi "menyerah", bukan saat membuka game yang sudah selesai.
+  useEffect(() => {
+    if (prevResigned.current === false && resigned) playSound("resign");
+    prevResigned.current = resigned;
+  }, [resigned]);
+
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = { ply, started };
+    if (!started) return;
+    if (p === null) {
+      if (ply === 0) playSound("start"); // halaman dibuka tepat di awal permainan
+      return;
+    }
+    if (!p.started || (ply === 0 && p.ply > 0)) {
+      playSound("start"); // baru mulai, atau permainan baru setelah reset
+      return;
+    }
+    if (ply > p.ply && inCheck(fen)) playSound("check");
+  }, [fen, ply, started]);
+}

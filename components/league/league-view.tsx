@@ -20,6 +20,20 @@ import { StatusBadge } from "./status-badge";
 import { StandingsTable } from "./standings-table";
 import { ScheduleList } from "./schedule-list";
 import { ManagerPanel } from "./manager-panel";
+import { Crosstable } from "./crosstable";
+import { Avatar, Tabs, currentRound, isFinished } from "./league-ui";
+
+function Stat({ label, value, total }: { label: string; value: string; total: number }) {
+  return (
+    <div className="rounded-xl border border-line/70 bg-ink/40 px-3 py-2">
+      <div className="text-[11px] uppercase tracking-wider text-muted">{label}</div>
+      <div className="font-display text-xl font-semibold tabular">
+        {value}
+        <span className="text-sm font-normal text-muted"> / {total}</span>
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   me: string;
@@ -126,6 +140,11 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
   const regOpen = league.status === "registration" && now !== null && now <= Date.parse(league.registration_until);
   const full = registered.length >= league.max_players;
   const rounds = new Set(fixtures.map((f) => f.round)).size;
+  const started = league.status === "active" || league.status === "finished";
+  const liveRound = currentRound(fixtures);
+  const doneCount = fixtures.filter(isFinished).length;
+  const [tab, setTab] = useState<"standings" | "schedule" | "cross">(started ? "standings" : fixtures.length ? "schedule" : "standings");
+  const [focusRound, setFocusRound] = useState<number | null>(null);
   const origin = useOrigin();
   const leagueUrl = origin ? `${origin}/league/${id}` : "";
 
@@ -135,45 +154,62 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
     window.setTimeout(() => setCopied(false), 1500);
   }
 
+  const btn = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-ink/40 px-3 py-2 text-sm text-text/90 backdrop-blur transition hover:border-muted hover:text-text";
+  const chip = "inline-flex items-center gap-1.5 rounded-full border border-line/80 bg-ink/40 px-2.5 py-1 text-xs text-text/85";
+
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5 px-3 py-5 sm:px-4 sm:py-8">
       {/* Kepala */}
-      <section>
-        <Link href="/league" className="text-sm text-muted hover:text-text">← Semua liga</Link>
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{league.name}</h1>
-              <StatusBadge status={league.status} />
-            </div>
-            <p className="mt-1 text-sm text-muted">
-              {timeControlLabel(league.base_ms, league.inc_ms)} ·{" "}
-              {league.double_round_robin ? "double round-robin" : "round-robin"} ·{" "}
-              {league.schedule_mode === "dated" ? scheduleSummary(league, fixtures) : "satu sesi"}{" "}
-              · pengelola {players[league.created_by]?.display_name ?? "—"}
-            </p>
-            <p className="mt-0.5 text-sm text-muted">
-              {league.schedule_mode === "dated" ? (league.rounds_per_night > 1 ? "Malam 1" : "Ronde 1") : "Sesi"}:{" "}
-              {formatDateTime(league.first_round_at)} · room dibuka {league.open_before_min} mnt sebelumnya · toleransi{" "}
-              {league.grace_min} mnt
-              {league.schedule_mode === "dated" && league.rounds_per_night > 1 && ` · jeda antar game ${league.session_break_min} mnt`}
-            </p>
-            {league.description && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{league.description}</p>}
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-surface">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_220px_at_0%_0%,rgba(224,168,79,0.16),transparent_70%),radial-gradient(500px_260px_at_100%_100%,rgba(138,149,166,0.10),transparent_70%)]" />
+        <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 select-none font-display text-[180px] leading-none text-white/[0.03]">♛</div>
+        <div className="relative p-5 sm:p-7">
+          <Link href="/league" className="text-sm text-muted hover:text-text">← Semua liga</Link>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{league.name}</h1>
+            <StatusBadge status={league.status} />
           </div>
-          <div className="flex flex-wrap gap-2 text-sm">
-            <button type="button" onClick={copyLink} className="rounded-lg border border-line bg-surface px-3 py-2.5 sm:py-1.5">
-              {copied ? "✓ Tersalin" : "Salin tautan"}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className={chip}>⏱ {timeControlLabel(league.base_ms, league.inc_ms)}</span>
+            <span className={chip}>🔁 {league.double_round_robin ? "Double round-robin" : "Round-robin"}</span>
+            <span className={chip}>📅 {league.schedule_mode === "dated" ? scheduleSummary(league, fixtures) : "Satu sesi"}</span>
+            {league.schedule_mode === "dated" && league.rounds_per_night > 1 && (
+              <span className={chip}>☕ Jeda antar game {league.session_break_min} mnt</span>
+            )}
+            <span className={chip}>👤 {players[league.created_by]?.display_name ?? "—"}</span>
+          </div>
+          <p className="mt-3 text-sm text-muted">
+            {league.schedule_mode === "dated" ? (league.rounds_per_night > 1 ? "Malam 1" : "Ronde 1") : "Sesi"}:{" "}
+            <span className="text-text/90">{formatDateTime(league.first_round_at)}</span> · room dibuka {league.open_before_min} mnt sebelumnya ·
+            toleransi {league.grace_min} mnt
+          </p>
+          {league.description && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{league.description}</p>}
+
+          {fixtures.length > 0 && (
+            <div className="mt-5 grid grid-cols-3 gap-3 sm:max-w-xl">
+              <Stat label="Ronde" value={`${liveRound ?? 0}`} total={rounds} />
+              <Stat label="Game selesai" value={`${doneCount}`} total={fixtures.length} />
+              <Stat label="Peserta" value={`${registered.length}`} total={league.max_players} />
+              <div className="col-span-3 h-1.5 overflow-hidden rounded-full bg-ink/60">
+                <div className="h-full rounded-full bg-gradient-to-r from-gold/70 to-gold-strong transition-all" style={{ width: `${(doneCount / fixtures.length) * 100}%` }} />
+              </div>
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button type="button" onClick={copyLink} className={btn}>
+              🔗 {copied ? "Tersalin" : "Salin tautan"}
             </button>
             <a
               href={`https://wa.me/?text=${encodeURIComponent(`Ikut liga catur "${league.name}" di Bidak: ${leagueUrl}`)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-lg border border-line bg-surface px-3 py-2.5 sm:py-1.5"
+              className={btn}
             >
-              WhatsApp
+              💬 WhatsApp
             </a>
             {myMember && fixtures.length > 0 && league.status !== "cancelled" && (
-              <a href={`/league/${id}/calendar`} className="rounded-lg border border-line bg-surface px-3 py-2.5 sm:py-1.5" title="Unduh jadwal Anda ke kalender HP/laptop">
+              <a href={`/league/${id}/calendar`} className={btn} title="Unduh jadwal Anda ke kalender HP/laptop">
                 📅 Kalender
               </a>
             )}
@@ -207,24 +243,30 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
         <ManagerPanel league={league} members={members} allPlayers={allPlayers} busy={busy} onLoadPlayers={() => void loadAllPlayers()} rpc={rpc} />
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        {/* Peserta / Klasemen */}
-        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <header className="flex items-baseline justify-between border-b border-line px-4 py-3">
-            <h2 className="font-semibold">{league.status === "active" || league.status === "finished" ? "Klasemen" : "Peserta"}</h2>
-            <span className="text-xs text-muted">
-              {registered.length}/{league.max_players} peserta
-              {rounds > 0 && ` · ${rounds} ronde`}
-            </span>
-          </header>
-          {league.status === "active" || league.status === "finished" ? (
-            <StandingsTable rows={standings} players={players} me={me} />
+      <Tabs
+        value={tab}
+        onChange={(t) => {
+          setTab(t);
+          setFocusRound(null);
+        }}
+        items={[
+          { key: "standings", label: started ? "Klasemen" : "Peserta", hint: `${registered.length}` },
+          { key: "schedule", label: "Jadwal", hint: rounds > 0 ? `${rounds} ronde` : undefined },
+          ...(fixtures.length > 0 ? [{ key: "cross" as const, label: "Tabel silang" }] : []),
+        ]}
+      />
+
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {tab === "standings" &&
+          (started ? (
+            <StandingsTable rows={standings} players={players} fixtures={fixtures} me={me} />
           ) : (
             <ol className="divide-y divide-line/60">
-              {members.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted">Belum ada peserta.</li>}
+              {members.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted">Belum ada peserta.</li>}
               {members.map((m, i) => (
-                <li key={m.player_id} className={`flex items-center gap-3 px-4 py-2.5 ${m.player_id === me ? "bg-gold/10" : ""}`}>
-                  <span className="w-6 text-right text-sm text-muted tabular">{i + 1}.</span>
+                <li key={m.player_id} className={`flex items-center gap-3 px-4 py-3 ${m.player_id === me ? "bg-gold/[0.07]" : ""}`}>
+                  <span className="w-6 text-right text-sm text-muted tabular">{i + 1}</span>
+                  <Avatar player={players[m.player_id]} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{players[m.player_id]?.display_name ?? "Pemain"}</div>
                     <div className="text-xs text-muted">@{players[m.player_id]?.username ?? "…"}</div>
@@ -243,27 +285,40 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
                 </li>
               ))}
             </ol>
-          )}
-        </section>
+          ))}
 
-        {/* Jadwal */}
-        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-          <header className="border-b border-line px-4 py-3">
-            <h2 className="font-semibold">Jadwal</h2>
-            {league.status === "pairing" && <p className="text-xs text-muted">Pratinjau — belum dipublikasikan, masih bisa diacak ulang.</p>}
-          </header>
-          <ScheduleList
-            league={league}
+        {tab === "schedule" && (
+          <>
+            {league.status === "pairing" && (
+              <p className="border-b border-line bg-gold/[0.06] px-4 py-2.5 text-xs text-gold">Pratinjau — belum dipublikasikan, masih bisa diacak ulang.</p>
+            )}
+            <ScheduleList
+              league={league}
+              fixtures={fixtures}
+              scheduledPlayers={scheduledPlayers}
+              players={players}
+              me={me}
+              canManage={canManage}
+              busy={busy}
+              focusRound={focusRound}
+              onReschedule={(fixtureId, iso) => void rpc("reschedule_fixture", { p_fixture_id: fixtureId, p_at: iso })}
+            />
+          </>
+        )}
+
+        {tab === "cross" && (
+          <Crosstable
+            rows={standings}
             fixtures={fixtures}
-            scheduledPlayers={scheduledPlayers}
             players={players}
             me={me}
-            canManage={canManage}
-            busy={busy}
-            onReschedule={(fixtureId, iso) => void rpc("reschedule_fixture", { p_fixture_id: fixtureId, p_at: iso })}
+            onPickRound={(r) => {
+              setFocusRound(r);
+              setTab("schedule");
+            }}
           />
-        </section>
-      </div>
+        )}
+      </section>
 
       {/* Mundur (liga berjalan) */}
       {league.status === "active" && myMember?.status === "registered" && (
@@ -386,15 +441,34 @@ function MyPanel({
 
   const opponentId = myNext.white_id === me ? myNext.black_id : myNext.white_id;
   const phase = now === null ? null : fixturePhase(myNext, league, now);
+  const iAmWhite = myNext.white_id === me;
+  const hot = phase?.kind === "open" || phase?.kind === "playing";
   return (
-    <div className={`${box} border-gold/50`}>
-      <div className="text-xs uppercase tracking-wider text-gold">Pertandingan Anda berikutnya · Ronde {myNext.round}</div>
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="text-lg font-semibold">
-            {myNext.white_id === me ? "♔ Putih" : "♚ Hitam"} vs {players[opponentId]?.display_name ?? "lawan"}
+    <div className={`relative overflow-hidden rounded-2xl border p-4 sm:p-5 ${hot ? "border-gold/70 bg-gold/[0.08]" : "border-gold/40 bg-surface"}`}>
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(420px_160px_at_50%_0%,rgba(224,168,79,0.12),transparent_70%)]" />
+      <div className="relative flex items-center justify-between gap-2 text-xs uppercase tracking-wider">
+        <span className="text-gold">{hot && <span className="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-gold align-middle" />}Pertandingan Anda berikutnya</span>
+        <span className="text-muted">Ronde {myNext.round}</span>
+      </div>
+      <div className="relative mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+        <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+          <Avatar player={players[me]} size="lg" />
+          <div className="min-w-0">
+            <div className="truncate font-semibold">Anda</div>
+            <div className="text-xs text-muted">{iAmWhite ? "♔ Putih" : "♚ Hitam"}</div>
           </div>
-          <div className="text-sm text-muted">
+        </div>
+        <div className="font-display text-2xl font-semibold text-muted">vs</div>
+        <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+          <Avatar player={players[opponentId]} size="lg" />
+          <div className="w-full min-w-0">
+            <div className="truncate font-semibold">{players[opponentId]?.display_name ?? "Lawan"}</div>
+            <div className="text-xs text-muted">{iAmWhite ? "♚ Hitam" : "♔ Putih"}</div>
+          </div>
+        </div>
+      </div>
+      <div className="relative mt-4 flex flex-col items-center gap-3 border-t border-line/60 pt-4 sm:flex-row">
+        <div className="min-w-0 flex-1 text-center text-sm text-muted sm:text-left">
             {phase?.kind === "waiting_previous" &&
               (myNext.chain_after
                 ? `Dibuka ${league.session_break_min} mnt setelah game Anda dan lawan sebelumnya selesai${
@@ -407,7 +481,6 @@ function MyPanel({
                 ? `Room dibuka! Mulai ${formatDateTime(myNext.scheduled_at!)}`
                 : `Room dibuka! Batas hadir dalam ${formatCountdown(phase.deadline - now!)}`)}
             {phase?.kind === "playing" && "Sedang berlangsung."}
-          </div>
         </div>
         <Link
           href={myNext.game_id ? `/game/${myNext.game_id}` : `/match/${myNext.id}`}
@@ -426,7 +499,7 @@ function scheduleSummary(league: LeagueRow, fixtures: FixtureRow[]): string {
   const days = league.round_interval_days ?? 7;
   const every = days === 1 ? "tiap hari" : days === 7 ? "tiap minggu" : `tiap ${days} hari`;
   const rounds = fixtures.reduce((m, f) => Math.max(m, f.round), 0);
-  if (league.rounds_per_night <= 1) return `ronde ${every}`;
+  if (league.rounds_per_night <= 1) return `Ronde ${every}`;
   const nights = rounds > 0 ? ` · ${nightCount(rounds, league.rounds_per_night)} malam` : "";
   return `${league.rounds_per_night} ronde per malam, ${every}${nights}`;
 }

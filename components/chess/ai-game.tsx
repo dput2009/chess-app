@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useGameSounds } from "@/lib/use-game-sounds";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { BoardThemePicker } from "./board-theme-picker";
@@ -116,6 +117,7 @@ export function AiGame({ playerName }: { playerName: string }) {
   const lastMove = shownPly > 0 ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to } : null;
   const engineTurn = setup !== null && !outcome && turn !== me;
   const thinking = engineTurn && engineStatus === "ready";
+  useGameSounds({ fen: fens[livePly], ply: livePly, started: setup !== null, resigned: outcome?.termination === "resign" });
 
   // --- Simpan ke Riwayat (sekali, saat selesai) ------------------------------------------------
   const saveGame = useCallback(
@@ -399,7 +401,7 @@ export function AiGame({ playerName }: { playerName: string }) {
             {copied ? "✓ Tersalin" : "⧉ Salin PGN"}
           </ActionBtn>
           <ActionBtn onClick={resign} disabled={Boolean(outcome) || moves.length === 0} danger>
-            ⚑ Menyerah
+            🏳️ Menyerah
           </ActionBtn>
           {outcome ? (
             <>

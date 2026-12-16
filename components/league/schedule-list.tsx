@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerInfo } from "@/lib/online";
 import { FIXTURE_STATUS_LABEL, type FixtureRow, type LeagueRow } from "@/lib/league/types";
 import { formatDateTime, formatTime, isoToWibInput, nightOf, nightStartIso, wibInputToIso } from "@/lib/league/time";
+import { Avatar, currentRound, isFinished, sideScore } from "./league-ui";
 
 interface Props {
   league: LeagueRow;
@@ -16,109 +17,160 @@ interface Props {
   canManage: boolean;
   busy: boolean;
   onReschedule: (fixtureId: string, iso: string) => void;
+  /** Ronde yang dibuka dari luar (mis. klik sel tabel silang). */
+  focusRound?: number | null;
 }
 
-/** Jadwal per malam & ronde. Fixture milik saya disorot dan punya tombol ke room. */
-export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, canManage, busy, onReschedule }: Props) {
-  const rounds = new Map<number, FixtureRow[]>();
-  for (const f of fixtures) rounds.set(f.round, [...(rounds.get(f.round) ?? []), f]);
+/** Jadwal: pilih ronde lewat chip (default ronde berjalan), atau tampilkan semua pertandingan saya. */
+export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, canManage, busy, onReschedule, focusRound }: Props) {
+  const rounds = useMemo(() => {
+    const m = new Map<number, FixtureRow[]>();
+    for (const f of fixtures) m.set(f.round, [...(m.get(f.round) ?? []), f]);
+    return m;
+  }, [fixtures]);
+  const live = currentRound(fixtures);
+  const amPlaying = scheduledPlayers.includes(me);
+  const [mode, setMode] = useState<"round" | "mine">("round");
+  // Komponen dipasang ulang tiap tab Jadwal dibuka, jadi focusRound cukup jadi nilai awal.
+  const [picked, setPicked] = useState<number | null>(focusRound ?? null);
+  const round = picked ?? live ?? 1;
+  const chipRefs = useRef(new Map<number, HTMLButtonElement>());
+
+  useEffect(() => {
+    chipRefs.current.get(round)?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }, [round, mode]);
+
   const name = (id: string) => players[id]?.display_name ?? "Pemain";
-
-  if (rounds.size === 0) return <p className="px-4 py-6 text-center text-sm text-muted">Jadwal belum dibuat.</p>;
-
-  const perNight = league.schedule_mode === "dated" ? Math.max(1, league.rounds_per_night) : 1;
-  const nights = new Map<number, [number, FixtureRow[]][]>();
-  for (const entry of rounds.entries()) {
-    const n = perNight > 1 ? nightOf(entry[0], perNight) : entry[0];
-    nights.set(n, [...(nights.get(n) ?? []), entry]);
-  }
-
-  const roundBlock = ([round, list]: [number, FixtureRow[]], nightDay: string | null) => {
-    const playing = new Set(list.flatMap((f) => [f.white_id, f.black_id]));
-    const bye = scheduledPlayers.filter((id) => !playing.has(id));
-    const times = [...new Set(list.map((f) => f.scheduled_at).filter(Boolean))] as string[];
-    const chained = list.some((f) => !f.scheduled_at && f.chain_after);
-    const done = list.every((f) => ["done", "forfeit", "annulled"].includes(f.status));
-    const showTime = times.length > 1 || (times.length > 0 && chained);
-    const label =
-      times.length === 0
-        ? chained
-          ? `Setelah game sebelumnya selesai, +${league.session_break_min} mnt`
-          : league.schedule_mode === "session"
-            ? "Dibuka setelah ronde sebelumnya selesai"
-            : "Belum berjadwal"
-        : showTime
-          ? "Jam berbeda per pertandingan"
-          : nightDay && isoToWibInput(times[0]).slice(0, 10) === nightDay
-            ? formatTime(times[0])
-            : formatDateTime(times[0]);
+  if (rounds.size === 0) {
     return (
-      <div key={round}>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="font-semibold">
-            Ronde {round}
-            {done && <span className="ml-2 text-xs font-normal text-ok">✓ selesai</span>}
-          </h3>
-          <span className="text-xs text-muted">{label}</span>
-        </div>
-        <ul className="space-y-1.5">
-          {list.map((f) => (
-            <FixtureItem
-              key={f.id}
-              f={f}
-              name={name}
-              mine={f.white_id === me || f.black_id === me}
-              showTime={showTime}
-              nightDay={nightDay}
-              canReschedule={
-                canManage &&
-                (league.status === "active" || league.status === "pairing") &&
-                (f.status === "scheduled" || f.status === "open") &&
-                !f.game_id
-              }
-              busy={busy}
-              onReschedule={onReschedule}
-            />
-          ))}
-        </ul>
-        {bye.length > 0 && <p className="mt-1.5 text-xs text-muted">Istirahat (bye): {bye.map(name).join(", ")}</p>}
+      <div className="px-4 py-12 text-center">
+        <div className="text-3xl">🗓️</div>
+        <p className="mt-2 font-medium">Jadwal belum dibuat</p>
+        <p className="text-sm text-muted">Pengelola mengacak jadwal setelah pendaftaran ditutup.</p>
       </div>
     );
-  };
-
-  if (perNight === 1) {
-    return (
-      <ol className="divide-y divide-line">
-        {[...rounds.entries()].map((entry) => (
-          <li key={entry[0]} className="px-3 py-3 sm:px-4">
-            {roundBlock(entry, null)}
-          </li>
-        ))}
-      </ol>
-    );
   }
 
+  const list = mode === "mine" ? fixtures.filter((f) => f.white_id === me || f.black_id === me) : (rounds.get(round) ?? []);
+  const roundList = rounds.get(round) ?? [];
+  const times = [...new Set(roundList.map((f) => f.scheduled_at).filter(Boolean))] as string[];
+  const chained = roundList.some((f) => !f.scheduled_at && f.chain_after);
+  const playing = new Set(roundList.flatMap((f) => [f.white_id, f.black_id]));
+  const bye = scheduledPlayers.filter((id) => !playing.has(id));
+
+  // Beberapa ronde per malam: ronde dikelompokkan per malam; ronde ke-2 dst. dirangkai per pemain.
+  const perNight = league.schedule_mode === "dated" ? Math.max(1, league.rounds_per_night) : 1;
+  const night = perNight > 1 ? nightOf(round, perNight) : null;
+  const nightStart = night !== null ? nightStartIso(league.first_round_at, league.round_interval_days ?? 1, night) : null;
+  const nightDay = nightStart ? isoToWibInput(nightStart).slice(0, 10) : null;
+  const showTimes = mode === "mine" || times.length > 1 || (times.length > 0 && chained);
+  const roundLabel =
+    times.length === 0
+      ? chained
+        ? `Setelah game sebelumnya selesai, +${league.session_break_min} mnt`
+        : league.schedule_mode === "session"
+          ? "Dibuka setelah ronde sebelumnya selesai"
+          : "Belum berjadwal"
+      : times.length > 1 || chained
+        ? "Jam berbeda per pertandingan"
+        : nightDay && isoToWibInput(times[0]).slice(0, 10) === nightDay
+          ? formatTime(times[0])
+          : formatDateTime(times[0]);
+
   return (
-    <ol className="divide-y divide-line">
-      {[...nights.entries()].map(([night, entries]) => {
-        const start = nightStartIso(league.first_round_at, league.round_interval_days ?? 1, night);
-        return (
-          <li key={night} className="px-3 py-3 sm:px-4">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gold">
-              Malam {night + 1} · {formatDateTime(start)}
-            </h3>
-            <div className="space-y-4">{entries.map((e) => roundBlock(e, isoToWibInput(start).slice(0, 10)))}</div>
-          </li>
-        );
-      })}
-    </ol>
+    <div>
+      {/* Pilih ronde */}
+      <div className="flex items-center gap-2 border-b border-line px-3 py-3 sm:px-4">
+        <div className="flex flex-1 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
+          {[...rounds.entries()].map(([r, fs]) => {
+            const done = fs.every(isFinished);
+            const active = mode === "round" && r === round;
+            const newNight = perNight > 1 && r > 1 && (r - 1) % perNight === 0;
+            return (
+              <span key={r} className="flex shrink-0 items-center gap-1.5">
+              {newNight && <span aria-hidden className="mx-0.5 h-6 w-px bg-line" />}
+              <button
+                ref={(el) => {
+                  if (el) chipRefs.current.set(r, el);
+                }}
+                type="button"
+                onClick={() => {
+                  setPicked(r);
+                  setMode("round");
+                }}
+                className={`relative grid h-9 min-w-9 shrink-0 place-items-center rounded-lg px-2 text-sm font-semibold tabular transition ${
+                  active
+                    ? "bg-gold text-ink"
+                    : r === live
+                      ? "border border-gold/60 text-gold"
+                      : done
+                        ? "bg-surface-2 text-muted"
+                        : "border border-line text-text hover:border-muted"
+                }`}
+                aria-label={`Ronde ${r}${done ? " (selesai)" : ""}`}
+              >
+                {r}
+                {done && !active && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-ok" />}
+              </button>
+              </span>
+            );
+          })}
+        </div>
+        {amPlaying && (
+          <button
+            type="button"
+            onClick={() => setMode((m) => (m === "mine" ? "round" : "mine"))}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition ${mode === "mine" ? "bg-gold text-ink" : "border border-line text-muted hover:text-text"}`}
+          >
+            Punya saya
+          </button>
+        )}
+      </div>
+
+      {/* Kepala ronde */}
+      <div className="px-4 pb-2 pt-4">
+        {mode === "round" && night !== null && nightStart && (
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-gold">
+            Malam {night + 1} · {formatDateTime(nightStart)} · ronde {night * perNight + 1}–{Math.min((night + 1) * perNight, rounds.size)}
+          </div>
+        )}
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h3 className="font-display text-xl font-semibold">
+            {mode === "mine" ? "Semua pertandingan saya" : `Ronde ${round}`}
+            {mode === "round" && round === live && <span className="ml-2 align-middle text-xs font-sans font-medium text-gold">● berjalan</span>}
+          </h3>
+          {mode === "round" && <span className="text-sm text-muted">{roundLabel}</span>}
+        </div>
+      </div>
+
+      <ul className="space-y-2 px-3 pb-4 sm:px-4">
+        {list.map((f) => (
+          <MatchCard
+            key={f.id}
+            f={f}
+            players={players}
+            me={me}
+            showRound={mode === "mine"}
+            showTime={showTimes}
+            nightDay={mode === "mine" ? null : nightDay}
+            canReschedule={
+              canManage && (league.status === "active" || league.status === "pairing") && (f.status === "scheduled" || f.status === "open") && !f.game_id
+            }
+            busy={busy}
+            onReschedule={onReschedule}
+          />
+        ))}
+      </ul>
+      {mode === "round" && bye.length > 0 && <p className="px-4 pb-4 text-xs text-muted">Istirahat (bye): {bye.map(name).join(", ")}</p>}
+    </div>
   );
 }
 
-function FixtureItem({
+function MatchCard({
   f,
-  name,
-  mine,
+  players,
+  me,
+  showRound,
   showTime,
   nightDay,
   canReschedule,
@@ -126,9 +178,11 @@ function FixtureItem({
   onReschedule,
 }: {
   f: FixtureRow;
-  name: (id: string) => string;
-  mine: boolean;
+  players: Record<string, PlayerInfo>;
+  me: string;
+  showRound: boolean;
   showTime: boolean;
+  /** Tanggal (WIB, YYYY-MM-DD) malam ronde ini; jam di hari yang sama cukup ditulis jamnya. */
   nightDay: string | null;
   canReschedule: boolean;
   busy: boolean;
@@ -136,89 +190,99 @@ function FixtureItem({
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(() => (f.scheduled_at ? isoToWibInput(f.scheduled_at) : ""));
-  const finished = f.status === "done" || f.status === "forfeit" || f.status === "annulled";
-  const score = (side: "w" | "b") => {
-    if (!f.result || f.status === "annulled") return null;
-    if (f.result === "1/2-1/2") return "½";
-    if (f.result === "0-0") return "0";
-    return (f.result === "1-0") === (side === "w") ? "1" : "0";
-  };
+  const finished = isFinished(f);
+  const mine = f.white_id === me || f.black_id === me;
+  const w = sideScore(f, "w");
+  const b = sideScore(f, "b");
+  const href = f.game_id ? `/game/${f.game_id}` : !finished ? `/match/${f.id}` : null;
+
+  const status =
+    f.status === "forfeit" && f.result === "0-0" ? "WO ganda" : FIXTURE_STATUS_LABEL[f.status];
+  const statusTone =
+    f.status === "open" ? "bg-gold text-ink" : f.status === "playing" ? "bg-ok/20 text-ok" : f.status === "forfeit" ? "bg-danger/15 text-danger" : "bg-surface text-muted";
 
   return (
-    <li className={`rounded-xl border px-3 py-2 ${mine ? "border-gold/50 bg-gold/5" : "border-line bg-surface-2/50"}`}>
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1 text-sm">
-          <div className="flex items-center gap-2">
-            <span className="text-muted" aria-label="Putih">♔</span>
-            <span className={`truncate ${f.result === "1-0" ? "font-semibold" : ""}`}>{name(f.white_id)}</span>
-            {score("w") !== null && <span className="ml-auto pl-2 font-semibold tabular">{score("w")}</span>}
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-muted" aria-label="Hitam">♚</span>
-            <span className={`truncate ${f.result === "0-1" ? "font-semibold" : ""}`}>{name(f.black_id)}</span>
-            {score("b") !== null && <span className="ml-auto pl-2 font-semibold tabular">{score("b")}</span>}
-          </div>
+    <li className={`group rounded-xl border transition ${mine ? "border-gold/40 bg-gradient-to-r from-gold/[0.08] to-transparent" : "border-line bg-surface-2/40 hover:border-line hover:bg-surface-2/70"}`}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-4">
+        <Side player={players[f.white_id]} color="w" won={f.result === "1-0"} me={f.white_id === me} />
+        <div className="flex min-w-16 flex-col items-center">
+          {w !== null ? (
+            <span className="font-display text-lg font-semibold tabular">
+              {w}<span className="px-1 text-muted">–</span>{b}
+            </span>
+          ) : (
+            <span className="text-xs font-semibold uppercase tracking-widest text-muted">vs</span>
+          )}
+          <span className={`mt-0.5 rounded-full px-2 py-px text-[10px] font-medium ${statusTone}`}>{status}</span>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
-          <span
-            className={`rounded-full px-2 py-0.5 ${
-              f.status === "open" ? "bg-gold text-ink" : f.status === "playing" ? "bg-ok/20 text-ok" : finished ? "bg-surface text-muted" : "bg-surface text-muted"
-            }`}
-          >
-            {f.status === "forfeit" && f.result === "0-0" ? "WO ganda" : FIXTURE_STATUS_LABEL[f.status]}
-          </span>
+        <Side player={players[f.black_id]} color="b" won={f.result === "0-1"} me={f.black_id === me} align="right" />
+      </div>
+      {(showRound || showTime || href || canReschedule || f.chain_after) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line/50 px-3 py-1.5 text-xs text-muted sm:px-4">
+          {showRound && <span className="font-medium text-text">Ronde {f.round}</span>}
           {showTime && f.scheduled_at && (
-            <span className="text-muted">
-              {nightDay && isoToWibInput(f.scheduled_at).slice(0, 10) !== nightDay ? formatDateTime(f.scheduled_at) : formatTime(f.scheduled_at)}
+            <span>
+              {showRound || (nightDay && isoToWibInput(f.scheduled_at).slice(0, 10) !== nightDay)
+                ? formatDateTime(f.scheduled_at)
+                : formatTime(f.scheduled_at)}
             </span>
           )}
-          {showTime && !f.scheduled_at && f.chain_after && <span className="text-muted">menunggu game sebelumnya</span>}
-          {f.game_id ? (
-            <Link href={`/game/${f.game_id}`} className="py-1 text-gold hover:underline">
-              {f.status === "playing" ? "Tonton" : "Lihat game"}
-            </Link>
-          ) : (
-            !finished && (
-              <Link href={`/match/${f.id}`} className={`py-1 hover:underline ${mine ? "font-semibold text-gold" : "text-muted"}`}>
-                {mine ? "Masuk room →" : "Room"}
-              </Link>
-            )
-          )}
-        </div>
-      </div>
-      {canReschedule && (
-        <div className="mt-1.5">
-          {editing ? (
-            <form
-              className="flex flex-wrap items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const iso = wibInputToIso(value);
-                if (iso) onReschedule(f.id, iso);
-                setEditing(false);
-              }}
-            >
-              <input
-                type="datetime-local"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                required
-                className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-2 py-2 text-base sm:py-1 sm:text-xs"
-              />
-              <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-ink sm:py-1">
-                Simpan
-              </button>
-              <button type="button" onClick={() => setEditing(false)} className="px-2 py-2 text-xs text-muted sm:py-1">
-                Batal
-              </button>
-            </form>
-          ) : (
-            <button type="button" onClick={() => setEditing(true)} className="py-1 text-xs text-muted hover:text-text">
-              ⏲ Jadwal ulang (WIB)
+          {showTime && !f.scheduled_at && f.chain_after && <span>⛓ menunggu game sebelumnya selesai</span>}
+          {canReschedule && !editing && (
+            <button type="button" onClick={() => setEditing(true)} className="hover:text-text">
+              ⏲ Jadwal ulang
             </button>
+          )}
+          {href && (
+            <Link href={href} className={`ml-auto py-0.5 font-medium hover:underline ${mine && !finished ? "text-gold" : "text-muted hover:text-text"}`}>
+              {f.game_id ? (f.status === "playing" ? "Tonton →" : "Lihat game →") : mine ? "Masuk room →" : "Room →"}
+            </Link>
           )}
         </div>
       )}
+      {editing && (
+        <form
+          className="flex flex-wrap items-center gap-2 border-t border-line/50 px-3 py-2 sm:px-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const iso = wibInputToIso(value);
+            if (iso) onReschedule(f.id, iso);
+            setEditing(false);
+          }}
+        >
+          <input
+            type="datetime-local"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            required
+            className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-2 py-2 text-base sm:py-1 sm:text-xs"
+          />
+          <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-ink sm:py-1">
+            Simpan (WIB)
+          </button>
+          <button type="button" onClick={() => setEditing(false)} className="px-2 py-2 text-xs text-muted sm:py-1">
+            Batal
+          </button>
+        </form>
+      )}
     </li>
+  );
+}
+
+function Side({ player, color, won, me, align = "left" }: { player: PlayerInfo | undefined; color: "w" | "b"; won: boolean; me: boolean; align?: "left" | "right" }) {
+  return (
+    <div className={`flex min-w-0 items-center gap-2.5 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
+      <div className="relative">
+        <Avatar player={player} />
+        <span
+          aria-label={color === "w" ? "Putih" : "Hitam"}
+          className={`absolute -bottom-0.5 ${align === "right" ? "-left-0.5" : "-right-0.5"} size-3 rounded-full border-2 border-surface ${color === "w" ? "bg-[#f2eee6]" : "bg-black"}`}
+        />
+      </div>
+      <div className="min-w-0">
+        <div className={`truncate text-sm ${won ? "font-semibold text-text" : "text-text/90"} ${me ? "text-gold" : ""}`}>{player?.display_name ?? "Pemain"}</div>
+        <div className="truncate text-[11px] text-muted">{color === "w" ? "Putih" : "Hitam"}</div>
+      </div>
+    </div>
   );
 }

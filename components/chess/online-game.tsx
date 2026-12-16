@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGameSounds } from "@/lib/use-game-sounds";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Chess, type Move } from "chess.js";
@@ -260,6 +261,12 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
       ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to }
       : null;
   const material = materialInfo(new Chess(shownFen));
+  useGameSounds({
+    fen: activeOptimistic?.fen ?? game.fen,
+    ply: game.ply + (activeOptimistic ? 1 : 0),
+    started: game.status === "active" || game.status === "finished",
+    resigned: game.status === "finished" && game.termination === "resign",
+  });
   const turn = sideToMove(game.ply);
   const myTurn = game.status === "active" && myColor === turn && !activeOptimistic;
   // Fair-play: catat lama aplikasi tidak aktif selama giliran saya
@@ -614,7 +621,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
           {game.status === "active" && isPlayer && game.ply >= 2 && (
             confirmResign ? (
               <div className="col-span-2 flex items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 p-2">
-                <span className="flex-1 pl-1">Yakin menyerah?</span>
+                <span className="flex-1 pl-1">🏳️ Yakin menyerah?</span>
                 <button
                   type="button"
                   disabled={busy}
@@ -632,7 +639,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
               </div>
             ) : (
               <button type="button" onClick={() => setConfirmResign(true)} className={`${btn} col-span-2 hover:border-danger/60 hover:text-danger`}>
-                ⚑ Menyerah
+                🏳️ Menyerah
               </button>
             )
           )}

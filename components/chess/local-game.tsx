@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useGameSounds } from "@/lib/use-game-sounds";
 import Link from "next/link";
 import { Chess } from "chess.js";
 import { BoardThemePicker } from "./board-theme-picker";
@@ -48,6 +49,7 @@ export function LocalGame() {
   const material = materialInfo(shown);
   const lastMove = shownPly > 0 ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to } : null;
   const turn = game.turn();
+  useGameSounds({ fen: fens[livePly], ply: livePly, started: true, resigned: outcome?.termination === "resign" });
 
   // Simpan ke Riwayat sekali, tepat saat permainan selesai (dipanggil dari event, bukan effect).
   const saveGame = useCallback(async (uci: string[], o: GameOutcome) => {
@@ -232,7 +234,7 @@ export function LocalGame() {
             disabled={Boolean(outcome)}
             danger
           >
-            ⚑ {turn === "w" ? "Putih" : "Hitam"} menyerah
+            🏳️ {turn === "w" ? "Putih" : "Hitam"} menyerah
           </ActionBtn>
           <button
             type="button"
