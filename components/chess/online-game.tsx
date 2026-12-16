@@ -400,6 +400,8 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
             movableColor={myTurn && isLiveView ? myColor : null}
             lastMove={lastMove}
             onMove={onMove}
+            outcome={isLiveView ? outcome : null}
+            celebrate={myColor !== null && outcome?.result === (myColor === "w" ? "1-0" : "0-1")}
           />
           {!isLiveView && (
             <button
