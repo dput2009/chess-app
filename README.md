@@ -29,6 +29,14 @@ npm run dev                  # http://localhost:3000
 npm test                     # unit test aturan catur
 ```
 
+## Deploy
+Live: https://chess-app-beta-six.vercel.app
+
+Merge/push ke `main` = deploy otomatis:
+- **Frontend** → integrasi Git Vercel (preview URL untuk branch/PR lain).
+- **Supabase** (migration + Edge Functions) → `.github/workflows/deploy-supabase.yml`, hanya jalan kalau folder `supabase/` berubah.
+  Butuh GitHub Secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`; tanpa itu job dilewati dengan warning.
+
 ## Keamanan
 - Akun baru aktif lewat tautan undangan (tantangan atau liga); admin bisa membuka pendaftaran untuk umum. Email pemain tidak bisa dibaca dari aplikasi.
 - Client hanya **membaca** tabel game; semua penulisan langkah lewat server (Edge Function) agar tidak bisa dicurangi dari browser.
