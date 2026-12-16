@@ -3,24 +3,17 @@
 import { useEffect, useRef } from "react";
 import { Chess } from "chess.js";
 import type { ShoutDetail } from "@/components/shout-overlay";
+import { isFxOn, subscribeFx } from "@/lib/game-fx";
 
 /**
  * Suara game: "mulai" saat permainan dimulai, "skak" (acak dari dua rekaman) setiap ada langkah
  * baru yang membuat raja diserang ("skak mat" bila langkah itu mengakhiri permainan), "menyerah" saat salah satu pemain menyerah. Melihat langkah lama atau mundur langkah tidak berbunyi.
- * Bisa dimatikan dengan localStorage "bidak:sound" = "off".
+ * Suara dan teks besarnya bisa dimatikan sendiri-sendiri di menu akun (lib/game-fx.ts).
  */
 const SOUNDS = { start: ["/sounds/start.m4a"], check: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], mate: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], resign: ["/sounds/resign.m4a"] } as const;
 type Kind = keyof typeof SOUNDS;
 
 const cache = new Map<string, HTMLAudioElement>();
-
-function muted(): boolean {
-  try {
-    return localStorage.getItem("bidak:sound") === "off";
-  } catch {
-    return false;
-  }
-}
 
 function audioFor(src: string): HTMLAudioElement {
   let audio = cache.get(src);
@@ -35,7 +28,7 @@ function audioFor(src: string): HTMLAudioElement {
 
 export function playSound(kind: Kind) {
   if (typeof window === "undefined") return;
-  if (muted()) {
+  if (!isFxOn("sound")) {
     window.dispatchEvent(new CustomEvent<ShoutDetail>("bidak:shout", { detail: { kind, ms: 1500 } }));
     return;
   }
@@ -71,8 +64,17 @@ export function useGameSounds({ fen, ply, started, resigned = false }: { fen: st
   const prevResigned = useRef<boolean | null>(null);
 
   // Muat semua suara di awal supaya langsung berbunyi dan durasinya diketahui (untuk teks).
+  // Dimatikan di tengah suara: hentikan seketika. Selama mati, file suara tidak diunduh.
   useEffect(() => {
-    for (const list of Object.values(SOUNDS)) for (const src of list) audioFor(src).load();
+    const sync = () => {
+      if (!isFxOn("sound")) {
+        for (const audio of cache.values()) audio.pause();
+        return;
+      }
+      for (const list of Object.values(SOUNDS)) for (const src of list) if (!cache.has(src)) audioFor(src).load();
+    };
+    sync();
+    return subscribeFx(sync);
   }, []);
 
   // Bunyi hanya saat berubah menjadi "menyerah", bukan saat membuka game yang sudah selesai.

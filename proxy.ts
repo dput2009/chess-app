@@ -83,6 +83,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Semua path kecuali aset statis & file publik (stockfish, gambar, dsb.)
-    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|stockfish/|sounds/|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico|wasm|js|mp3|ogg|m4a)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|stockfish/|sounds/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|wasm|js|mp3|ogg|m4a)$).*)",
   ],
 };

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { GameFxSwitch } from "./game-fx-switch";
 import { ThemeSwitch } from "./theme-switch";
 
 interface Props {
@@ -13,7 +14,7 @@ interface Props {
 
 const item = "block w-full rounded-lg px-3 py-3 text-left text-sm transition hover:bg-surface-2 sm:py-2";
 
-/** Avatar di header → menu Profil, Admin, Tentang, Tema, Keluar. Satu tombol saja supaya header muat di layar HP sempit. */
+/** Avatar di header → menu Profil, Admin, Tentang, Tema, Suara, Keluar. Satu tombol saja supaya header muat di layar HP sempit. */
 export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -69,7 +70,7 @@ export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props
       {open && (
         <div
           id="account-menu"
-          className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/50"
+          className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-4.5rem)] w-56 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/50"
         >
           <div className="border-b border-line px-3 pt-1.5 pb-2.5 sm:hidden">
             <div className="truncate text-sm font-medium">{displayName}</div>
@@ -88,6 +89,9 @@ export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props
           </Link>
           <div className="mt-1 border-t border-line pt-1">
             <ThemeSwitch />
+          </div>
+          <div className="mt-1 border-t border-line pt-1">
+            <GameFxSwitch />
           </div>
           <form action="/auth/signout" method="post" className="mt-1 border-t border-line pt-1">
             <button className={`${item} text-danger`}>Keluar</button>

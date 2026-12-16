@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useFxOn } from "@/lib/game-fx";
 
 export type ShoutKind = "start" | "check" | "mate" | "resign";
 export type ShoutDetail = { kind: ShoutKind; ms: number };
@@ -12,8 +13,9 @@ const TEXT: Record<ShoutKind, { big: string; small: string; icon: string }> = {
   resign: { big: "MENYERAAAH!", small: "Bendera putih dikibarkan", icon: "🏳️" },
 };
 
-/** Teks besar yang muncul bersamaan dengan suara game (dipicu event "bidak:shout"). */
+/** Teks besar yang muncul bersamaan dengan suara game (dipicu event "bidak:shout"). Bisa dimatikan di menu akun. */
 export function ShoutOverlay() {
+  const enabled = useFxOn("shout");
   const [shout, setShout] = useState<(ShoutDetail & { id: number }) | null>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function ShoutOverlay() {
     };
   }, []);
 
-  if (!shout) return null;
+  if (!enabled || !shout) return null;
   const t = TEXT[shout.kind];
   return (
     <div
