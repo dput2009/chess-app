@@ -187,10 +187,14 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
     }
   }, [me, rematch, router]);
 
-  // Muat profil pemain yang baru bergabung
+  // Muat profil pemain yang baru bergabung dan penonton (nama & username saja, tanpa email)
+  const requestedProfiles = useRef(new Set<string>());
   useEffect(() => {
-    const missing = [game.white_id, game.black_id].filter((p): p is string => Boolean(p) && !players[p!]);
+    const missing = [game.white_id, game.black_id, ...present].filter(
+      (p): p is string => Boolean(p) && !players[p!] && !requestedProfiles.current.has(p!),
+    );
     if (missing.length === 0) return;
+    for (const p of missing) requestedProfiles.current.add(p);
     void supabase
       .from("profiles")
       .select("id, display_name, username, avatar_url")
@@ -198,7 +202,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
       .then(({ data }) => {
         if (data) setPlayers((prev) => ({ ...prev, ...Object.fromEntries(data.map((p) => [p.id, p as PlayerInfo])) }));
       });
-  }, [game.black_id, game.white_id, players, supabase]);
+  }, [game.black_id, game.white_id, players, present, supabase]);
 
   // --- Detak jam (hanya saat jam berjalan) ----------------------------------
   const running = game.status === "active" && game.ply >= 2 && Boolean(game.last_move_at);
@@ -370,7 +374,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
     />
   );
 
-  const watchers = present.filter((u) => u !== game.white_id && u !== game.black_id).length;
+  const watcherIds = present.filter((u) => u !== game.white_id && u !== game.black_id);
   const expiresAt = Date.parse(game.created_at) + CHALLENGE_TTL_MS;
   const inviteExpired = game.status === "waiting" && now + offset > expiresAt;
   const expired = game.status === "aborted" && game.termination === "expired";
@@ -454,11 +458,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
               {game.status === "aborted" && "Permainan dibatalkan"}
             </p>
           </div>
-          {watchers > 0 && (
-            <span title="Penonton yang sedang membuka game ini" className="mt-0.5 shrink-0 text-xs text-muted">
-              👁 {watchers} menonton
-            </span>
-          )}
+          {watcherIds.length > 0 && <WatchersBadge ids={watcherIds} players={players} me={me} />}
           <span
             title={live === "online" ? "Tersambung realtime" : "Menyambungkan…"}
             className={`mt-1.5 size-2.5 shrink-0 rounded-full ${live === "online" ? "bg-ok" : live === "offline" ? "bg-danger" : "animate-pulse bg-gold"}`}
@@ -704,6 +704,81 @@ function RematchButton({
     <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink">
       ↻ Rematch (warna ditukar)
     </button>
+  );
+}
+
+/** "👁 N menonton" → daftar penonton (nama & username). Data dari presence realtime. */
+function WatchersBadge({ ids, players, me }: { ids: string[]; players: Record<string, PlayerInfo>; me: string }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const list = ids
+    .map((id) => ({ id, p: players[id] }))
+    .sort((a, b) => (a.p?.display_name ?? "~").localeCompare(b.p?.display_name ?? "~", "id"));
+  const names = list.map(({ id, p }) => (p?.display_name ?? "Memuat…") + (id === me ? " (Anda)" : "")).join(", ");
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        ref={trigger}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-controls="watchers-list"
+        title={`Sedang menonton: ${names}`}
+        className="-my-1 rounded-lg px-2 py-1 text-xs text-muted transition hover:bg-surface-2 hover:text-text"
+      >
+        👁 {ids.length} menonton <span aria-hidden>▾</span>
+      </button>
+      {open && (
+        <div
+          id="watchers-list"
+          className="absolute right-0 top-full z-30 mt-1 max-h-72 w-60 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/50"
+        >
+          <div className="px-2.5 pt-1 pb-1.5 text-xs uppercase tracking-wider text-muted">Sedang menonton</div>
+          <ul>
+            {list.map(({ id, p }) => (
+              <li key={id} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
+                {p?.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.avatar_url} alt="" referrerPolicy="no-referrer" className="size-7 rounded-full border border-line" />
+                ) : (
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-xs">
+                    {(p?.display_name ?? "?").slice(0, 1).toUpperCase()}
+                  </span>
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate text-sm">
+                    {p?.display_name ?? "Memuat…"}
+                    {id === me && <span className="text-muted"> (Anda)</span>}
+                  </span>
+                  {p && <span className="block truncate text-xs text-muted">@{p.username}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 
