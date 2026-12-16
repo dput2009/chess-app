@@ -537,7 +537,7 @@ function SetupPanel({
       )}
       <p className="mt-6 text-xs text-muted">
         Engine: Stockfish 19 (lite, GPL-3.0) via stockfish.js —{" "}
-        <a href="/stockfish/README.txt" className="underline hover:text-text">
+        <a href="/tentang" className="underline hover:text-text">
           lisensi &amp; sumber
         </a>
         .

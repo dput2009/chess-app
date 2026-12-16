@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/api/health"];
+const PUBLIC_PATHS = ["/login", "/auth", "/api/health", "/tentang", "/robots.txt"];
 /** Path yang boleh dibuka akun yang belum aktif. */
-const PENDING_PATHS = ["/welcome", "/profile", "/auth", "/api"];
+const PENDING_PATHS = ["/welcome", "/profile", "/auth", "/api", "/tentang"];
 /** Tautan undangan: /join/<kode> (tantangan) atau /league/<uuid> (liga). */
 const INVITE_PATH = /^\/(join\/[A-Za-z0-9]{6,32}|league\/[0-9a-f-]{36})$/i;
 

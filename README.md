@@ -6,7 +6,7 @@ Proyek belajar/portofolio.
 ## Stack
 - **Next.js 16** (App Router, Turbopack, Cache Components) di **Vercel**
 - **Supabase** (Postgres, Auth Google, Realtime, Edge Functions) — region Singapore
-- `chess.js` (aturan), `react-chessboard` (papan), Stockfish WASM (AI, fase 4)
+- `chess.js` (aturan), `react-chessboard` (papan), Stockfish 19 WASM di Web Worker (lawan komputer dan analisis)
 
 ## Status
 | Fase | Isi | Status |
@@ -18,7 +18,8 @@ Proyek belajar/portofolio.
 | F4 | Lawan komputer (Stockfish, level 1–8, dengan undo) | ✅ |
 | F4b | Game Review: akurasi, grafik peluang menang, penanda langkah keliru | ✅ |
 | F4c | Sinyal fair-play untuk pengelola liga | ⏳ |
-| F5 | Rilis, polish, suara | ⏳ |
+| F5 | Lisensi, halaman Tentang, halaman 404/galat | ✅ |
+| F5b | Suara langkah | ⏳ |
 
 ## Menjalankan lokal
 ```bash
@@ -38,4 +39,10 @@ npm test                     # unit test aturan catur
 Rumus akurasi mengikuti metode yang dipublikasikan Lichess: https://lichess.org/page/accuracy (`lib/analysis/accuracy.ts`).
 
 ## Lisensi
-Rencana: GPL-3.0 (mengikuti Stockfish yang ikut didistribusikan pada fase 4).
+Copyright (C) 2026 dput2009.
+
+Bidak adalah perangkat lunak bebas dengan lisensi [GNU GPL versi 3 atau yang lebih baru](LICENSE).
+Lisensi ini dipilih karena aplikasi ikut mendistribusikan engine Stockfish (GPL-3.0) ke browser pengguna.
+
+Komponen pihak ketiga (Stockfish, gambar bidak Cburnett, huruf, pustaka npm) beserta lisensinya
+tercantum di [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dan di halaman `/tentang` aplikasi.

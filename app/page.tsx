@@ -12,8 +12,6 @@ type Mode = {
   title: string;
   desc: string;
   icon: string;
-  ready: boolean;
-  phase?: string;
 };
 
 const MODES: Mode[] = [
@@ -22,28 +20,24 @@ const MODES: Mode[] = [
     title: "Satu layar",
     desc: "Dua pemain bergantian di perangkat yang sama. Cocok untuk latihan dan menguji aturan.",
     icon: "♟",
-    ready: true,
   },
   {
     href: "/challenge",
     title: "Tantang teman",
     desc: "Buat tautan undangan dengan jam catur Bullet sampai Klasik, atau atur sendiri. Tanpa undo.",
     icon: "♞",
-    ready: true,
   },
   {
     href: "/league",
     title: "Liga",
     desc: "Daftar, jadwal diacak otomatis, room dibuka sebelum jam main, klasemen langsung.",
     icon: "♛",
-    ready: true,
   },
   {
     href: "/ai",
     title: "Lawan komputer",
     desc: "Stockfish level 1–8, berjalan langsung di browser Anda. Satu-satunya mode dengan ambil kembali.",
     icon: "♜",
-    ready: true,
   },
 ];
 
@@ -54,9 +48,7 @@ export default function LobbyPage() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10">
         <section className="mb-10">
           <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Mau main apa hari ini?</h1>
-          <p className="mt-2 max-w-xl text-muted">
-            Pilih mode permainan. Mode yang masih berlabel fase sedang dibangun.
-          </p>
+          <p className="mt-2 max-w-xl text-muted">Pilih mode permainan.</p>
         </section>
 
         <Suspense fallback={null}>
@@ -77,31 +69,18 @@ export default function LobbyPage() {
         </Suspense>
 
         <section className="grid gap-4 sm:grid-cols-2">
-          {MODES.map((m) =>
-            m.ready ? (
-              <Link
-                key={m.href}
-                href={m.href}
-                className="group relative overflow-hidden rounded-2xl border border-line bg-surface p-6 transition hover:border-gold/60 hover:bg-surface-2"
-              >
-                <ModeBody mode={m} />
-                <span className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-gold">
-                  Mulai <span className="transition group-hover:translate-x-0.5">→</span>
-                </span>
-              </Link>
-            ) : (
-              <div
-                key={m.href}
-                aria-disabled
-                className="relative rounded-2xl border border-dashed border-line bg-surface/50 p-6 opacity-70"
-              >
-                <ModeBody mode={m} />
-                <span className="mt-5 inline-block rounded-full border border-line px-2.5 py-0.5 text-xs text-muted">
-                  {m.phase} · segera
-                </span>
-              </div>
-            ),
-          )}
+          {MODES.map((m) => (
+            <Link
+              key={m.href}
+              href={m.href}
+              className="group relative overflow-hidden rounded-2xl border border-line bg-surface p-6 transition hover:border-gold/60 hover:bg-surface-2"
+            >
+              <ModeBody mode={m} />
+              <span className="mt-5 inline-flex items-center gap-1 text-sm font-medium text-gold">
+                Mulai <span className="transition group-hover:translate-x-0.5">→</span>
+              </span>
+            </Link>
+          ))}
         </section>
       </main>
     </>

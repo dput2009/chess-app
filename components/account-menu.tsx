@@ -82,6 +82,9 @@ export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props
               Admin
             </Link>
           )}
+          <Link href="/tentang" onClick={close} className={`${item} text-muted`}>
+            Tentang &amp; lisensi
+          </Link>
           <form action="/auth/signout" method="post" className="mt-1 border-t border-line pt-1">
             <button className={`${item} text-danger`}>Keluar</button>
           </form>

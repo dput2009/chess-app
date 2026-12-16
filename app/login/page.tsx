@@ -22,6 +22,11 @@ export default function LoginPage() {
           Untuk teman yang diundang: masuk lewat tautan tantangan atau tautan liga dari anggota. Email Anda tidak
           ditampilkan ke pemain lain.
         </p>
+        <p className="mt-3 text-center text-xs text-muted">
+          <a href="/tentang" className="underline-offset-2 hover:text-text hover:underline">
+            Tentang Bidak &amp; lisensi
+          </a>
+        </p>
       </div>
     </main>
   );
