@@ -14,11 +14,12 @@ Proyek belajar/portofolio.
 | F0 | Login Google, skema DB + RLS | ✅ |
 | F1 | Papan satu layar, aturan lengkap, navigasi langkah, PGN, riwayat + replay | ✅ |
 | F2 | Tantang teman via link + jam catur server (tanpa undo), menonton & komentar live | ✅ |
-| F3 | Liga round-robin + klasemen | ✅ |
+| F3 | Liga round-robin + klasemen, beberapa ronde per malam (kandang-tandang) | ✅ |
 | F4 | Lawan komputer (Stockfish, level 1–8, dengan undo) | ✅ |
 | F4b | Game Review: akurasi, grafik peluang menang, penanda langkah keliru | ✅ |
 | F4c | Sinyal fair-play untuk pengelola liga | ⏳ |
 | F5 | Lisensi, halaman Tentang, halaman 404/galat | ✅ |
+| F5a | Tema Sistem / Terang / Gelap, daftar penonton live | ✅ |
 | F5b | Suara langkah | ⏳ |
 
 ## Menjalankan lokal
@@ -28,6 +29,10 @@ npm install
 npm run dev                  # http://localhost:3000
 npm test                     # unit test aturan catur
 ```
+
+Supabase lokal (opsional, butuh Docker): `npx supabase start` menerapkan migrasi dan `supabase/seed.sql`
+(10 akun tes `tes1..tes10@bidak.local`, tes1 admin). Arahkan `.env.local` ke URL lokal; halaman login
+lalu menampilkan pemilih akun tes. Seed tidak pernah dijalankan oleh `supabase db push`.
 
 ## Deploy
 Live: https://chess-app-beta-six.vercel.app
