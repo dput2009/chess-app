@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 /** Efek game yang bisa dimatikan pengguna. Pilihan disimpan per perangkat (localStorage), bawaan menyala. */
 export const GAME_FX = [
   { id: "sound", label: "Suara game", key: "bidak:sound" },
-  { id: "shout", label: "Teks besar", key: "bidak:shout-text" },
+  { id: "shout", label: "Teks game", key: "bidak:shout-text" },
 ] as const;
 
 export type GameFxId = (typeof GAME_FX)[number]["id"];

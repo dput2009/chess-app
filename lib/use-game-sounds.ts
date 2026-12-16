@@ -8,7 +8,7 @@ import { isFxOn, subscribeFx } from "@/lib/game-fx";
 /**
  * Suara game: "mulai" saat permainan dimulai, "skak" (acak dari dua rekaman) setiap ada langkah
  * baru yang membuat raja diserang ("skak mat" bila langkah itu mengakhiri permainan), "menyerah" saat salah satu pemain menyerah. Melihat langkah lama atau mundur langkah tidak berbunyi.
- * Suara dan teks besarnya bisa dimatikan sendiri-sendiri di menu akun (lib/game-fx.ts).
+ * Suara dan label teksnya bisa dimatikan sendiri-sendiri di menu akun (lib/game-fx.ts).
  */
 const SOUNDS = { start: ["/sounds/start.m4a"], check: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], mate: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], resign: ["/sounds/resign.m4a"] } as const;
 type Kind = keyof typeof SOUNDS;
@@ -36,7 +36,7 @@ export function playSound(kind: Kind) {
   const src = list[Math.floor(Math.random() * list.length)];
   const audio = audioFor(src);
   audio.currentTime = 0;
-  // Teks besar ikut muncul (juga saat suara dimatikan atau autoplay ditolak browser).
+  // Label teks ikut muncul (juga saat suara dimatikan atau autoplay ditolak browser).
   const ms = Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration * 1000 : 1500;
   window.dispatchEvent(new CustomEvent<ShoutDetail>("bidak:shout", { detail: { kind, ms } }));
   // Browser bisa menolak autoplay sebelum ada interaksi pengguna; abaikan saja.

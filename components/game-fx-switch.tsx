@@ -2,7 +2,7 @@
 
 import { GAME_FX, setFx, useFxOn, type GameFxId } from "@/lib/game-fx";
 
-/** Tombol nyala/mati suara game dan teks besarnya. Tersimpan di perangkat ini. */
+/** Tombol nyala/mati suara game dan label teksnya. Tersimpan di perangkat ini. */
 export function GameFxSwitch() {
   return GAME_FX.map((f) => <Toggle key={f.id} id={f.id} label={f.label} />);
 }

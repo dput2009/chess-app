@@ -132,7 +132,7 @@ export function ChessBoardView({ fen, orientation, movableColor, lastMove, arrow
   );
 
   return (
-    <div className="relative w-full select-none touch-none [container-type:inline-size]">
+    <div data-chess-board className="relative w-full select-none touch-none [container-type:inline-size]">
       <Chessboard
         options={{
           id: "bidak-board",
