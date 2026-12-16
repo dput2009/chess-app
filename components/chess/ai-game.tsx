@@ -321,6 +321,8 @@ export function AiGame({ playerName }: { playerName: string }) {
             movableColor={!outcome && isLive && turn === me && engineStatus !== "error" ? me : null}
             lastMove={lastMove}
             onMove={onMove}
+            outcome={isLive ? outcome : null}
+            celebrate={outcome?.result === (me === "w" ? "1-0" : "0-1")}
           />
           {!isLive && (
             <button

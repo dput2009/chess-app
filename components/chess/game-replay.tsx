@@ -112,6 +112,11 @@ export function GameReplay(props: Props) {
           lastMove={last ? { from: last.from, to: last.to } : null}
           arrow={arrow}
           onMove={() => false}
+          outcome={
+            ply === total && props.result !== "*" && props.termination
+              ? { result: props.result, termination: props.termination }
+              : null
+          }
         />
         {bar(bottom)}
       </section>
