@@ -57,7 +57,7 @@ export async function ActiveGames() {
                   </div>
                 </div>
                 {myTurn ? (
-                  <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-semibold text-ink">Giliran Anda</span>
+                  <span className="rounded-full bg-gold px-2.5 py-0.5 text-xs font-semibold text-on-accent">Giliran Anda</span>
                 ) : (
                   <span className="text-xs text-muted">{g.status === "waiting" ? "Bagikan tautan" : "Giliran lawan"}</span>
                 )}

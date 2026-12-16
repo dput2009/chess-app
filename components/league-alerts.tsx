@@ -60,7 +60,7 @@ export async function LeagueAlerts() {
               </div>
               {f.scheduled_at && <div className="truncate text-xs text-muted">{formatDateTime(f.scheduled_at)}</div>}
             </div>
-            <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${open ? "bg-gold text-ink" : "text-muted"}`}>
+            <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${open ? "bg-gold text-on-accent" : "text-muted"}`}>
               {open ? "Masuk" : "Lihat"}
             </span>
           </Link>

@@ -94,7 +94,7 @@ function Notice({ title, text, action }: { title: string; text: string; action?:
       <p className="mt-2 text-muted">{text}</p>
       <Link
         href={action?.href ?? "/challenge"}
-        className="mt-6 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-ink"
+        className="mt-6 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-on-accent"
       >
         {action?.label ?? "Buat tantangan sendiri"}
       </Link>

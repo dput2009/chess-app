@@ -16,7 +16,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
           <button
             type="button"
             onClick={() => retry()}
-            className="rounded-xl bg-gold px-5 py-2.5 font-medium text-ink transition hover:bg-gold-strong"
+            className="rounded-xl bg-gold px-5 py-2.5 font-medium text-on-accent transition hover:bg-gold-strong"
           >
             Coba lagi
           </button>

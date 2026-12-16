@@ -135,7 +135,7 @@ function StatusButton({ id, status, label, danger }: { id: string; status: "acti
       <input type="hidden" name="status" value={status} />
       <button
         className={`min-h-10 rounded-lg px-3 text-sm transition ${
-          danger ? "text-muted hover:text-danger" : "bg-gold font-medium text-ink hover:bg-gold-strong"
+          danger ? "text-muted hover:text-danger" : "bg-gold font-medium text-on-accent hover:bg-gold-strong"
         }`}
       >
         {label}

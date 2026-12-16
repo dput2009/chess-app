@@ -158,7 +158,7 @@ export function MatchRoom({ me, initial, league, players }: Props) {
                     type="button"
                     disabled={busy}
                     onClick={checkIn}
-                    className="mt-4 w-full rounded-xl bg-gold px-5 py-4 text-lg font-semibold text-ink transition hover:bg-gold-strong disabled:opacity-60"
+                    className="mt-4 w-full rounded-xl bg-gold px-5 py-4 text-lg font-semibold text-on-accent transition hover:bg-gold-strong disabled:opacity-60"
                   >
                     {busy ? "Memproses…" : "Saya hadir — siap main"}
                   </button>
@@ -207,7 +207,7 @@ function PlayerCard({ name, color, me, checkedIn }: { name: string; color: "w" |
   return (
     <div className={`rounded-xl border p-3 text-center ${me ? "border-gold/60 bg-gold/5" : "border-line"}`}>
       <div
-        className={`mx-auto grid size-11 place-items-center rounded-lg border border-line text-2xl ${color === "w" ? "bg-text text-ink" : "bg-ink text-text"}`}
+        className={`mx-auto grid size-11 place-items-center rounded-lg border border-line text-2xl ${color === "w" ? "bg-[#ebe7e0] text-[#0f1115]" : "bg-[#0f1115] text-[#ebe7e0]"}`}
         aria-hidden
       >
         {color === "w" ? "♔" : "♚"}

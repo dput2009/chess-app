@@ -19,7 +19,7 @@ export async function ProfilePrompt() {
           Saat ini tampil sebagai “{profile.display_name}” (@{profile.username}). Ganti dengan nama pilihan Anda.
         </div>
       </div>
-      <span className="shrink-0 rounded-full bg-gold px-3 py-1 text-sm font-medium text-ink">Atur</span>
+      <span className="shrink-0 rounded-full bg-gold px-3 py-1 text-sm font-medium text-on-accent">Atur</span>
     </Link>
   );
 }

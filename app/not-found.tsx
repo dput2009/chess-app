@@ -14,7 +14,7 @@ export default function NotFound() {
         </p>
         <Link
           href="/"
-          className="mt-8 inline-block rounded-xl bg-gold px-5 py-2.5 font-medium text-ink transition hover:bg-gold-strong"
+          className="mt-8 inline-block rounded-xl bg-gold px-5 py-2.5 font-medium text-on-accent transition hover:bg-gold-strong"
         >
           Ke beranda
         </Link>

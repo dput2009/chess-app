@@ -22,7 +22,7 @@ export default function LeaguesPage() {
               Round-robin antar anggota: daftar, jadwal diacak (tabel Berger), main sesuai jadwal, klasemen otomatis.
             </p>
           </div>
-          <Link href="/league/new" className="rounded-xl bg-gold px-4 py-3 font-semibold text-ink transition hover:bg-gold-strong">
+          <Link href="/league/new" className="rounded-xl bg-gold px-4 py-3 font-semibold text-on-accent transition hover:bg-gold-strong">
             + Buat liga
           </Link>
         </div>

@@ -55,7 +55,7 @@ async function GameList({ searchParams }: { searchParams: PageProps<"/history">[
             href={t.href}
             aria-current={t.active ? "page" : undefined}
             className={`rounded-lg px-4 py-2.5 font-medium transition sm:py-1.5 ${
-              t.active ? "bg-gold text-ink" : "text-muted hover:bg-surface-2 hover:text-text"
+              t.active ? "bg-gold text-on-accent" : "text-muted hover:bg-surface-2 hover:text-text"
             }`}
           >
             {t.label}

@@ -161,7 +161,7 @@ export function LocalGame() {
             <button
               type="button"
               onClick={() => setViewPly(null)}
-              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-ink shadow-lg"
+              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-on-accent shadow-lg"
             >
               Kembali ke posisi terkini
             </button>
@@ -237,7 +237,7 @@ export function LocalGame() {
           <button
             type="button"
             onClick={newGame}
-            className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink transition hover:bg-gold-strong"
+            className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-on-accent transition hover:bg-gold-strong"
           >
             Permainan baru
           </button>
