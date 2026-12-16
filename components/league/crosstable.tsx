@@ -50,7 +50,7 @@ export function Crosstable({ rows, fixtures, players, me, onPickRound }: Props) 
               return (
                 <tr key={r.playerId} className="group">
                   <th
-                    className={`sticky left-0 z-10 border-t border-line/60 px-3 py-1.5 text-left font-normal ${mineRow ? "bg-[#221f1a]" : "bg-surface"} group-hover:bg-surface-2`}
+                    className={`sticky left-0 z-10 border-t border-line/60 px-3 py-1.5 text-left font-normal ${mineRow ? "bg-surface-2" : "bg-surface"} group-hover:bg-surface-2`}
                   >
                     <div className="flex items-center gap-2">
                       <span className="w-4 text-right text-[11px] text-muted">{i + 1}</span>

@@ -46,7 +46,7 @@ export function Avatar({ player, size = "md" }: { player: PlayerInfo | undefined
     .join("");
   const tone = TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
   return (
-    <span aria-hidden className={`${cls} ${tone} grid shrink-0 place-items-center rounded-full border border-white/10 font-semibold text-text`}>
+    <span aria-hidden className={`${cls} ${tone} grid shrink-0 place-items-center rounded-full border border-white/10 font-semibold text-white`}>
       {initials}
     </span>
   );

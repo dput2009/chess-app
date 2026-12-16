@@ -44,7 +44,7 @@ export function LoginPanel() {
         type="button"
         onClick={signInWithGoogle}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-3 rounded-xl bg-text px-4 py-3 font-medium text-ink transition hover:bg-white disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-3 rounded-xl bg-text px-4 py-3 font-medium text-ink transition hover:bg-text/85 disabled:opacity-60"
       >
         <GoogleMark />
         {loading ? "Mengalihkan…" : "Masuk dengan Google"}
@@ -86,7 +86,7 @@ function LocalTestLogin({ next }: { next: string }) {
             </option>
           ))}
         </select>
-        <button type="button" onClick={signIn} disabled={busy} className="rounded-lg bg-gold px-4 text-sm font-medium text-ink disabled:opacity-50">
+        <button type="button" onClick={signIn} disabled={busy} className="rounded-lg bg-gold px-4 text-sm font-medium text-on-accent disabled:opacity-50">
           {busy ? "…" : "Masuk"}
         </button>
       </div>

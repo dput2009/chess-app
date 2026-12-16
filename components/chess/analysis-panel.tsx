@@ -174,7 +174,7 @@ export function AnalysisPanel(props: Props) {
             type="button"
             onClick={() => void start()}
             disabled={locked || tooShort}
-            className="w-full rounded-xl bg-gold px-4 py-3 font-semibold text-ink transition hover:bg-gold-strong disabled:opacity-50"
+            className="w-full rounded-xl bg-gold px-4 py-3 font-semibold text-on-accent transition hover:bg-gold-strong disabled:opacity-50"
           >
             {run.status === "error" ? "Lanjutkan analisis" : "Analisis game"}
           </button>

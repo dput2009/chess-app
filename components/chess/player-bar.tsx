@@ -20,7 +20,7 @@ export function PlayerBar({ name, subtitle, color, captured, advantage, active, 
     <div className="flex items-center gap-3 py-2">
       <div
         className={`grid size-9 shrink-0 place-items-center rounded-lg border text-xl ${
-          color === "w" ? "border-line bg-text text-ink" : "border-line bg-ink text-text"
+          color === "w" ? "border-line bg-[#ebe7e0] text-[#0f1115]" : "border-line bg-[#0f1115] text-[#ebe7e0]"
         }`}
         aria-hidden
       >

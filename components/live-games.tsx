@@ -71,7 +71,7 @@ export async function LiveGames({ limit = 5, compact = true }: { limit?: number;
           <div className="text-4xl opacity-60">👁</div>
           <p className="mt-3 font-medium">Belum ada game yang sedang berlangsung</p>
           <p className="mt-1 text-sm text-muted">Buat tantangan dan bagikan tautannya ke teman.</p>
-          <Link href="/challenge" className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-ink">
+          <Link href="/challenge" className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-on-accent">
             Tantang teman
           </Link>
         </div>
@@ -95,7 +95,7 @@ function PlayerLine({ p, ms, side, toMove, running }: { p: Person | null; ms: nu
       <span className={`min-w-0 flex-1 truncate text-sm ${toMove ? "font-semibold" : "text-text/85"}`}>{p?.display_name ?? (side === "w" ? "Putih" : "Hitam")}</span>
       <span
         className={`rounded-md px-1.5 py-0.5 font-mono text-xs tabular ${
-          ms < 30_000 ? "bg-danger text-white" : running ? "bg-gold text-ink" : side === "w" ? "bg-[#f2eee6]/90 text-ink" : "bg-ink text-text"
+          ms < 30_000 ? "bg-danger text-white" : running ? "bg-gold text-on-accent" : side === "w" ? "bg-[#f2eee6] text-[#14161a]" : "bg-[#14161a] text-[#f2eee6]"
         }`}
       >
         {formatClock(ms)}

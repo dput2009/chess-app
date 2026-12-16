@@ -100,7 +100,7 @@ export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, 
                 }}
                 className={`relative grid h-9 min-w-9 shrink-0 place-items-center rounded-lg px-2 text-sm font-semibold tabular transition ${
                   active
-                    ? "bg-gold text-ink"
+                    ? "bg-gold text-on-accent"
                     : r === live
                       ? "border border-gold/60 text-gold"
                       : done
@@ -120,7 +120,7 @@ export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, 
           <button
             type="button"
             onClick={() => setMode((m) => (m === "mine" ? "round" : "mine"))}
-            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition ${mode === "mine" ? "bg-gold text-ink" : "border border-line text-muted hover:text-text"}`}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium transition ${mode === "mine" ? "bg-gold text-on-accent" : "border border-line text-muted hover:text-text"}`}
           >
             Punya saya
           </button>
@@ -199,7 +199,7 @@ function MatchCard({
   const status =
     f.status === "forfeit" && f.result === "0-0" ? "WO ganda" : FIXTURE_STATUS_LABEL[f.status];
   const statusTone =
-    f.status === "open" ? "bg-gold text-ink" : f.status === "playing" ? "bg-ok/20 text-ok" : f.status === "forfeit" ? "bg-danger/15 text-danger" : "bg-surface text-muted";
+    f.status === "open" ? "bg-gold text-on-accent" : f.status === "playing" ? "bg-ok/20 text-ok" : f.status === "forfeit" ? "bg-danger/15 text-danger" : "bg-surface text-muted";
 
   return (
     <li className={`group rounded-xl border transition ${mine ? "border-gold/40 bg-gradient-to-r from-gold/[0.08] to-transparent" : "border-line bg-surface-2/40 hover:border-line hover:bg-surface-2/70"}`}>
@@ -257,7 +257,7 @@ function MatchCard({
             required
             className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-2 py-2 text-base sm:py-1 sm:text-xs"
           />
-          <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-ink sm:py-1">
+          <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-on-accent sm:py-1">
             Simpan (WIB)
           </button>
           <button type="button" onClick={() => setEditing(false)} className="px-2 py-2 text-xs text-muted sm:py-1">

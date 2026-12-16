@@ -104,7 +104,7 @@ async function GameList({ searchParams }: { searchParams: PageProps<"/history">[
                 key={t.label}
                 href={t.href}
                 aria-current={t.active ? "page" : undefined}
-                className={`rounded-lg px-4 py-2 font-medium transition ${t.active ? "bg-gold text-ink" : "text-muted hover:bg-surface-2 hover:text-text"}`}
+                className={`rounded-lg px-4 py-2 font-medium transition ${t.active ? "bg-gold text-on-accent" : "text-muted hover:bg-surface-2 hover:text-text"}`}
               >
                 {t.label}
               </Link>
@@ -235,7 +235,7 @@ function Empty({ all }: { all: boolean }) {
     <div className="rounded-2xl border border-dashed border-line px-6 py-14 text-center">
       <div className="text-5xl opacity-60">♚</div>
       <p className="mt-3 font-medium">{all ? `Belum ada game yang selesai dalam ${SHARED_HISTORY_DAYS} hari terakhir.` : "Belum ada permainan yang tercatat."}</p>
-      <Link href={all ? "/challenge" : "/play/local"} className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-ink">
+      <Link href={all ? "/challenge" : "/play/local"} className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 text-sm font-semibold text-on-accent">
         {all ? "Tantang teman" : "Mulai main"}
       </Link>
     </div>

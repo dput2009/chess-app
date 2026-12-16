@@ -162,7 +162,7 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
       {/* Kepala */}
       <section className="relative overflow-hidden rounded-3xl border border-line bg-surface">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(600px_220px_at_0%_0%,rgba(224,168,79,0.16),transparent_70%),radial-gradient(500px_260px_at_100%_100%,rgba(138,149,166,0.10),transparent_70%)]" />
-        <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 select-none font-display text-[180px] leading-none text-white/[0.03]">♛</div>
+        <div aria-hidden className="pointer-events-none absolute -right-6 -top-10 select-none font-display text-[180px] leading-none text-text/[0.05]">♛</div>
         <div className="relative p-5 sm:p-7">
           <Link href="/league" className="text-sm text-muted hover:text-text">← Semua liga</Link>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -425,7 +425,7 @@ function MyPanel({
           type="button"
           disabled={busy || !regOpen || full}
           onClick={onJoin}
-          className="w-full rounded-xl bg-gold px-5 py-3 font-semibold text-ink disabled:opacity-40 sm:w-auto"
+          className="w-full rounded-xl bg-gold px-5 py-3 font-semibold text-on-accent disabled:opacity-40 sm:w-auto"
         >
           Daftar ikut liga
         </button>
@@ -485,7 +485,7 @@ function MyPanel({
         <Link
           href={myNext.game_id ? `/game/${myNext.game_id}` : `/match/${myNext.id}`}
           className={`w-full rounded-xl px-5 py-3 text-center font-semibold sm:w-auto ${
-            phase?.kind === "open" || phase?.kind === "playing" ? "bg-gold text-ink" : "border border-line"
+            phase?.kind === "open" || phase?.kind === "playing" ? "bg-gold text-on-accent" : "border border-line"
           }`}
         >
           {phase?.kind === "playing" ? "Lanjutkan game →" : phase?.kind === "open" ? "Masuk room →" : "Lihat room"}

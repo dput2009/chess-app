@@ -140,7 +140,7 @@ export function ChallengeForm() {
       <button
         type="submit"
         disabled={pending || customError !== null}
-        className="w-full rounded-xl bg-gold px-4 py-3.5 font-semibold text-ink transition hover:bg-gold-strong disabled:opacity-60"
+        className="w-full rounded-xl bg-gold px-4 py-3.5 font-semibold text-on-accent transition hover:bg-gold-strong disabled:opacity-60"
       >
         {pending ? "Membuat tantangan…" : "Buat tautan tantangan"}
       </button>

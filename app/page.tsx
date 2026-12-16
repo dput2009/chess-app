@@ -85,7 +85,7 @@ export default function LobbyPage() {
                 i === 0 ? "bg-gradient-to-br from-gold/[0.10] to-surface" : ""
               }`}
             >
-              <span aria-hidden className="pointer-events-none absolute -bottom-8 -right-2 select-none font-display text-[140px] leading-none text-white/[0.04] transition group-hover:text-gold/[0.08]">
+              <span aria-hidden className="pointer-events-none absolute -bottom-8 -right-2 select-none font-display text-[140px] leading-none text-text/[0.05] transition group-hover:text-gold/[0.10]">
                 {m.icon}
               </span>
               <div className="relative flex gap-4">
@@ -144,7 +144,7 @@ async function Hero() {
       subtitle="Tantang teman, ikut liga, atau asah taktik lawan Stockfish."
       icon="♔"
       action={
-        <Link href="/challenge" className="rounded-xl bg-gold px-5 py-3 font-semibold text-ink shadow-lg shadow-gold/20 transition hover:bg-gold-strong">
+        <Link href="/challenge" className="rounded-xl bg-gold px-5 py-3 font-semibold text-on-accent shadow-lg shadow-gold/20 transition hover:bg-gold-strong">
           ♞ Tantang teman
         </Link>
       }

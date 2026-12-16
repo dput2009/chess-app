@@ -72,7 +72,7 @@ export function ProfileForm({
       <div className="flex items-center gap-3">
         <button
           disabled={saving}
-          className="rounded-xl bg-gold px-5 py-2.5 font-medium text-ink transition hover:bg-gold-strong disabled:opacity-60"
+          className="rounded-xl bg-gold px-5 py-2.5 font-medium text-on-accent transition hover:bg-gold-strong disabled:opacity-60"
         >
           {saving ? "Menyimpan…" : "Simpan"}
         </button>

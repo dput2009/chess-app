@@ -73,8 +73,8 @@ export async function ActiveGames() {
                   </div>
                   <div className="mt-3">
                     {myTurn ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-1 text-xs font-bold text-ink">
-                        <span className="size-1.5 animate-pulse rounded-full bg-ink" /> Giliran Anda
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-1 text-xs font-bold text-on-accent">
+                        <span className="size-1.5 animate-pulse rounded-full bg-on-accent" /> Giliran Anda
                       </span>
                     ) : (
                       <span className="rounded-full bg-surface-2 px-3 py-1 text-xs text-muted">{g.status === "waiting" ? "Bagikan tautan undangan" : "Menunggu lawan jalan"}</span>

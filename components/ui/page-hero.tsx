@@ -22,7 +22,7 @@ export function PageHero({
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(640px_240px_at_0%_0%,rgba(224,168,79,0.16),transparent_70%),radial-gradient(520px_260px_at_100%_100%,rgba(138,149,166,0.10),transparent_70%)]"
       />
-      <div aria-hidden className="pointer-events-none absolute -right-4 -top-12 select-none font-display text-[190px] leading-none text-white/[0.035]">
+      <div aria-hidden className="pointer-events-none absolute -right-4 -top-12 select-none font-display text-[190px] leading-none text-text/[0.05]">
         {icon}
       </div>
       <div className="relative p-6 sm:p-8">

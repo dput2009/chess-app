@@ -42,7 +42,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
           type="button"
           disabled={busy || count < 2}
           onClick={() => void rpc("generate_league_schedule", { p_league_id: id })}
-          className={`${btn} ${league.status === "registration" ? "border-gold bg-gold font-semibold text-ink hover:border-gold" : ""}`}
+          className={`${btn} ${league.status === "registration" ? "border-gold bg-gold font-semibold text-on-accent hover:border-gold" : ""}`}
         >
           {league.status === "registration" ? `🎲 Acak & buat jadwal (${count} peserta)` : "🎲 Acak ulang jadwal"}
         </button>
@@ -51,7 +51,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
             type="button"
             disabled={busy}
             onClick={() => void rpc("publish_league", { p_league_id: id })}
-            className={`${btn} border-gold bg-gold font-semibold text-ink hover:border-gold`}
+            className={`${btn} border-gold bg-gold font-semibold text-on-accent hover:border-gold`}
           >
             ✓ Publikasikan & kunci jadwal
           </button>
@@ -76,7 +76,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
               void rpc("set_league_member", { p_league_id: id, p_player_id: pick, p_member: true });
               setPick("");
             }}
-            className="shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-ink disabled:opacity-40"
+            className="shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-on-accent disabled:opacity-40"
           >
             Tambah
           </button>
@@ -138,7 +138,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
             <input name="grace_min" type="number" min={2} max={30} defaultValue={league.grace_min} className={`${field} mt-1`} />
           </label>
           <div className="flex items-end">
-            <button disabled={busy} className="w-full rounded-lg bg-gold px-4 py-2.5 text-sm font-medium text-ink disabled:opacity-40">
+            <button disabled={busy} className="w-full rounded-lg bg-gold px-4 py-2.5 text-sm font-medium text-on-accent disabled:opacity-40">
               Simpan jadwal
             </button>
           </div>

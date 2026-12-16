@@ -328,7 +328,7 @@ export function AiGame({ playerName }: { playerName: string }) {
             <button
               type="button"
               onClick={() => setViewPly(null)}
-              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-ink shadow-lg"
+              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-on-accent shadow-lg"
             >
               Kembali ke posisi terkini
             </button>
@@ -408,7 +408,7 @@ export function AiGame({ playerName }: { playerName: string }) {
               <button
                 type="button"
                 onClick={() => begin(setup, [], 0)}
-                className="rounded-xl bg-gold px-3 py-2.5 font-medium text-ink transition hover:bg-gold-strong"
+                className="rounded-xl bg-gold px-3 py-2.5 font-medium text-on-accent transition hover:bg-gold-strong"
               >
                 Main lagi
               </button>
@@ -475,7 +475,7 @@ function SetupPanel({
           <button
             type="button"
             onClick={() => onResume(resumable)}
-            className="min-h-11 rounded-lg bg-gold px-4 text-sm font-medium text-ink hover:bg-gold-strong"
+            className="min-h-11 rounded-lg bg-gold px-4 text-sm font-medium text-on-accent hover:bg-gold-strong"
           >
             Lanjutkan
           </button>
@@ -530,7 +530,7 @@ function SetupPanel({
       <button
         type="button"
         onClick={start}
-        className="mt-8 w-full rounded-xl bg-gold px-4 py-3 font-medium text-ink transition hover:bg-gold-strong"
+        className="mt-8 w-full rounded-xl bg-gold px-4 py-3 font-medium text-on-accent transition hover:bg-gold-strong"
       >
         Mulai
       </button>
