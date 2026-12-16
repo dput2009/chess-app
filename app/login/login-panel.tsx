@@ -49,6 +49,48 @@ export function LoginPanel() {
         <GoogleMark />
         {loading ? "Mengalihkan…" : "Masuk dengan Google"}
       </button>
+      {LOCAL_SUPABASE && <LocalTestLogin next={safeNextPath(params.get("next"))} />}
+    </div>
+  );
+}
+
+// Login akun tes (supabase/seed.sql). Hanya tampil bila app memakai Supabase lokal,
+// karena Google OAuth tidak dikonfigurasi di `supabase start`.
+const LOCAL_SUPABASE = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
+
+function LocalTestLogin({ next }: { next: string }) {
+  const [who, setWho] = useState("tes1");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function signIn() {
+    setBusy(true);
+    setErr(null);
+    const { error } = await createClient().auth.signInWithPassword({ email: `${who}@bidak.local`, password: "bidak123" });
+    if (error) {
+      setErr(error.message);
+      setBusy(false);
+      return;
+    }
+    window.location.assign(next);
+  }
+
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <p className="mb-2 text-xs text-muted">Mode lokal · akun tes (password bidak123)</p>
+      <div className="flex gap-2">
+        <select value={who} onChange={(e) => setWho(e.target.value)} className="flex-1 rounded-lg border border-line bg-ink px-3 py-2 text-sm">
+          {Array.from({ length: 10 }, (_, i) => (
+            <option key={i} value={`tes${i + 1}`}>
+              tes{i + 1}@bidak.local{i === 0 ? " (admin)" : ""}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={signIn} disabled={busy} className="rounded-lg bg-gold px-4 text-sm font-medium text-ink disabled:opacity-50">
+          {busy ? "…" : "Masuk"}
+        </button>
+      </div>
+      {err && <p className="mt-2 text-xs text-danger">{err}</p>}
     </div>
   );
 }
