@@ -158,6 +158,8 @@ export function LocalGame() {
             movableColor={!outcome && isLive ? "both" : null}
             lastMove={lastMove}
             onMove={onMove}
+            outcome={isLive ? outcome : null}
+            celebrate
           />
           {!isLive && (
             <button
