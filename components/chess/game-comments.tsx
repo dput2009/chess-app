@@ -199,7 +199,7 @@ export function GameComments({ gameId, me, status, enabled, canModerate, whiteId
           />
           <button
             disabled={sending || !draft.trim()}
-            className="shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-ink transition hover:bg-gold-strong disabled:opacity-50"
+            className="shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-on-accent transition hover:bg-gold-strong disabled:opacity-50"
           >
             Kirim
           </button>

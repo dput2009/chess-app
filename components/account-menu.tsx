@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ThemeSwitch } from "./theme-switch";
 
 interface Props {
   displayName: string;
@@ -12,7 +13,7 @@ interface Props {
 
 const item = "block w-full rounded-lg px-3 py-3 text-left text-sm transition hover:bg-surface-2 sm:py-2";
 
-/** Avatar di header → menu Profil, Admin, Keluar. Satu tombol saja supaya header muat di layar HP sempit. */
+/** Avatar di header → menu Profil, Admin, Tentang, Tema, Keluar. Satu tombol saja supaya header muat di layar HP sempit. */
 export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -85,6 +86,9 @@ export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props
           <Link href="/tentang" onClick={close} className={`${item} text-muted`}>
             Tentang &amp; lisensi
           </Link>
+          <div className="mt-1 border-t border-line pt-1">
+            <ThemeSwitch />
+          </div>
           <form action="/auth/signout" method="post" className="mt-1 border-t border-line pt-1">
             <button className={`${item} text-danger`}>Keluar</button>
           </form>

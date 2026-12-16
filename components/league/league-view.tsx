@@ -370,7 +370,7 @@ function MyPanel({
           type="button"
           disabled={busy || !regOpen || full}
           onClick={onJoin}
-          className="w-full rounded-xl bg-gold px-5 py-3 font-semibold text-ink disabled:opacity-40 sm:w-auto"
+          className="w-full rounded-xl bg-gold px-5 py-3 font-semibold text-on-accent disabled:opacity-40 sm:w-auto"
         >
           Daftar ikut liga
         </button>
@@ -412,7 +412,7 @@ function MyPanel({
         <Link
           href={myNext.game_id ? `/game/${myNext.game_id}` : `/match/${myNext.id}`}
           className={`w-full rounded-xl px-5 py-3 text-center font-semibold sm:w-auto ${
-            phase?.kind === "open" || phase?.kind === "playing" ? "bg-gold text-ink" : "border border-line"
+            phase?.kind === "open" || phase?.kind === "playing" ? "bg-gold text-on-accent" : "border border-line"
           }`}
         >
           {phase?.kind === "playing" ? "Lanjutkan game →" : phase?.kind === "open" ? "Masuk room →" : "Lihat room"}

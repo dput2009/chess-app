@@ -162,7 +162,7 @@ function FixtureItem({
         <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
           <span
             className={`rounded-full px-2 py-0.5 ${
-              f.status === "open" ? "bg-gold text-ink" : f.status === "playing" ? "bg-ok/20 text-ok" : finished ? "bg-surface text-muted" : "bg-surface text-muted"
+              f.status === "open" ? "bg-gold text-on-accent" : f.status === "playing" ? "bg-ok/20 text-ok" : finished ? "bg-surface text-muted" : "bg-surface text-muted"
             }`}
           >
             {f.status === "forfeit" && f.result === "0-0" ? "WO ganda" : FIXTURE_STATUS_LABEL[f.status]}
@@ -205,7 +205,7 @@ function FixtureItem({
                 required
                 className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-2 py-2 text-base sm:py-1 sm:text-xs"
               />
-              <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-ink sm:py-1">
+              <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-on-accent sm:py-1">
                 Simpan
               </button>
               <button type="button" onClick={() => setEditing(false)} className="px-2 py-2 text-xs text-muted sm:py-1">

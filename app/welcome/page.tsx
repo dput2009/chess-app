@@ -33,7 +33,7 @@ async function WelcomeBody({ searchParams }: { searchParams: PageProps<"/welcome
   if (profile?.status === "active") {
     return (
       <Card title="Akun Anda sudah aktif">
-        <Link href="/" className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-ink hover:bg-gold-strong">
+        <Link href="/" className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-on-accent hover:bg-gold-strong">
           Ke lobby
         </Link>
       </Card>
@@ -57,7 +57,7 @@ async function WelcomeBody({ searchParams }: { searchParams: PageProps<"/welcome
       </p>
       {reason && <p className="mt-3 rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm">{reason}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
-        <a href="/auth/redeem" className="rounded-xl bg-gold px-4 py-2.5 text-sm font-medium text-ink hover:bg-gold-strong">
+        <a href="/auth/redeem" className="rounded-xl bg-gold px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-gold-strong">
           Cek lagi
         </a>
         <Link href="/profile" className="rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm hover:border-muted">

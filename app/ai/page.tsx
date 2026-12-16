@@ -37,7 +37,7 @@ async function AiGate() {
           </p>
           <Link
             href={`/game/${activeId}`}
-            className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-ink hover:bg-gold-strong"
+            className="mt-4 inline-block rounded-xl bg-gold px-4 py-2.5 font-medium text-on-accent hover:bg-gold-strong"
           >
             Kembali ke game
           </Link>

@@ -391,7 +391,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
             <span className="flex-1">
               Sesi login Anda berakhir (mungkin Anda menekan Keluar di perangkat lain). Langkah tidak bisa dikirim.
             </span>
-            <a href={`/login?next=/game/${id}`} className="shrink-0 rounded-lg bg-gold px-3 py-2 font-medium text-ink">
+            <a href={`/login?next=/game/${id}`} className="shrink-0 rounded-lg bg-gold px-3 py-2 font-medium text-on-accent">
               Masuk lagi
             </a>
           </div>
@@ -409,7 +409,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
             <button
               type="button"
               onClick={() => setViewPly(null)}
-              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-ink shadow-lg"
+              className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded-full bg-gold px-4 py-1.5 text-sm font-medium text-on-accent shadow-lg"
             >
               Kembali ke posisi terkini
             </button>
@@ -481,7 +481,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
                 onFocus={(e) => e.currentTarget.select()}
                 className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 py-2.5 font-mono text-base sm:py-2 sm:text-xs"
               />
-              <button type="button" onClick={copyInvite} className="min-h-11 shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-ink sm:min-h-0 sm:px-3">
+              <button type="button" onClick={copyInvite} className="min-h-11 shrink-0 rounded-lg bg-gold px-4 text-sm font-medium text-on-accent sm:min-h-0 sm:px-3">
                 {copied ? "✓" : "Salin"}
               </button>
             </div>
@@ -509,7 +509,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
               type="button"
               disabled={busy}
               onClick={joinAsOpponent}
-              className="w-full rounded-xl bg-gold px-3 py-2.5 font-medium text-ink"
+              className="w-full rounded-xl bg-gold px-3 py-2.5 font-medium text-on-accent"
             >
               Terima tantangan
             </button>
@@ -548,7 +548,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
         {game.status === "active" && opponentOfferedDraw && (
           <div className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-3 text-sm">
             <span className="flex-1">Lawan menawarkan remis</span>
-            <button type="button" disabled={busy} onClick={() => void rpc("offer_draw", { p_game_id: id })} className="rounded-lg bg-ok px-4 py-2.5 font-medium text-ink sm:px-3 sm:py-1.5">
+            <button type="button" disabled={busy} onClick={() => void rpc("offer_draw", { p_game_id: id })} className="rounded-lg bg-ok px-4 py-2.5 font-medium text-on-accent sm:px-3 sm:py-1.5">
               Terima
             </button>
             <button type="button" disabled={busy} onClick={() => void rpc("decline_draw", { p_game_id: id })} className="rounded-lg border border-line px-4 py-2.5 sm:px-3 sm:py-1.5">
@@ -692,7 +692,7 @@ function RematchButton({
   }
   if (rematch && rematch.status === "waiting" && rematch.created_by !== me) {
     return (
-      <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink">
+      <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-on-accent">
         Lawan mengajak rematch — Terima
       </button>
     );
@@ -701,7 +701,7 @@ function RematchButton({
     return <div className="col-span-2 rounded-xl border border-line px-3 py-2 text-center text-muted">Rematch dibatalkan</div>;
   }
   return (
-    <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-ink">
+    <button type="button" disabled={busy} onClick={onRematch} className="col-span-2 rounded-xl bg-gold px-3 py-2.5 font-medium text-on-accent">
       ↻ Rematch (warna ditukar)
     </button>
   );
@@ -849,7 +849,7 @@ function NextLeagueGame({ leagueId, me }: { leagueId: string; me: string }) {
       <div className="text-xs uppercase tracking-wider text-gold">Game berikutnya · Ronde {next.round}</div>
       <Link
         href={`/match/${next.id}`}
-        className="mt-2 block rounded-xl bg-gold px-4 py-3 text-center font-semibold text-ink transition hover:bg-gold-strong"
+        className="mt-2 block rounded-xl bg-gold px-4 py-3 text-center font-semibold text-on-accent transition hover:bg-gold-strong"
       >
         {color} vs {opponent ?? "…"} — masuk room →
       </Link>
