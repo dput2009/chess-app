@@ -22,6 +22,8 @@ interface Props {
   result: GameResult | "*";
   termination: Termination | null;
   orientation: "white" | "black";
+  /** Daftar riwayat asal game ini. */
+  backHref: string;
   /** null = game belum selesai atau saya tidak berhak melihat analisisnya. */
   analysis: AnalysisInfo | null;
 }
@@ -117,7 +119,7 @@ export function GameReplay(props: Props) {
       <aside className="flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto rounded-2xl border border-line bg-surface lg:max-h-[calc(100dvh-7rem)]">
         {/* HP: langkah, navigasi, dan analisis tepat di bawah papan; judul & hasil menyusul */}
         <div className="max-lg:order-3 border-b border-line px-4 py-3">
-          <Link href="/history" className="text-xs text-muted hover:text-text">
+          <Link href={props.backHref} className="text-xs text-muted hover:text-text">
             ← Riwayat
           </Link>
           <h1 className="mt-1 font-semibold">{props.title}</h1>

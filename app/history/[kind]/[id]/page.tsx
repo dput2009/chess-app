@@ -50,6 +50,7 @@ async function Replay({ params }: { params: PageProps<"/history/[kind]/[id]">["p
       result={data.result}
       termination={data.termination}
       orientation={data.orientation}
+      backHref={data.mine ? "/history" : "/history?tampil=semua"}
       analysis={
         data.finished && analysis.allowed
           ? { kind, id, saved: analysis.evals, analyzedBy: analysis.analyzedBy, canReplace: analysis.canReplace, activeGameId }

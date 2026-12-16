@@ -2,6 +2,10 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { PackedEval } from "@/lib/analysis/accuracy";
 import type { GameResult, Termination } from "@/lib/chess/status";
+import { isoFromNow } from "@/lib/league/time";
+
+/** Batas riwayat game pemain lain. Ditegakkan juga oleh policy "anggota lihat game" di database. */
+export const SHARED_HISTORY_DAYS = 7;
 
 export type HistoryKind = "offline" | "online";
 
@@ -10,6 +14,8 @@ export interface HistoryItem {
   id: string;
   mode: "local" | "ai" | "online" | "league";
   title: string;
+  /** Diisi di riwayat bersama: nama kedua pemain. */
+  players?: { white: string; black: string };
   /** Hasil dari sudut pandang saya bila relevan. */
   outcome: "win" | "loss" | "draw" | "neutral" | "unfinished";
   result: GameResult | "*";
@@ -120,6 +126,37 @@ export async function listMyGames(limit = 100): Promise<HistoryItem[]> {
   return items.sort((a, b) => b.playedAt.localeCompare(a.playedAt)).slice(0, limit);
 }
 
+/** Game online semua anggota yang selesai dalam 7 hari terakhir, terbaru dulu. */
+export async function listRecentGames(limit = 100): Promise<HistoryItem[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("games")
+    .select(
+      "id, result, termination, ply, base_ms, inc_ms, ended_at, created_at, league_fixture_id, white:profiles!games_white_id_fkey(display_name), black:profiles!games_black_id_fkey(display_name)",
+    )
+    .eq("status", "finished")
+    .gte("ended_at", isoFromNow(-24 * SHARED_HISTORY_DAYS))
+    .order("ended_at", { ascending: false })
+    .limit(limit);
+
+  return ((data ?? []) as unknown as OnlineRow[]).map((g) => {
+    const players = { white: g.white?.display_name ?? "Putih", black: g.black?.display_name ?? "Hitam" };
+    return {
+      kind: "online",
+      id: g.id,
+      mode: g.league_fixture_id ? "league" : "online",
+      title: `${players.white} vs ${players.black}`,
+      players,
+      outcome: "neutral",
+      result: g.result ?? "*",
+      termination: g.termination,
+      plies: g.ply,
+      timeControl: formatTimeControl(g.base_ms, g.inc_ms),
+      playedAt: g.ended_at ?? g.created_at,
+    };
+  });
+}
+
 export interface ReplayData {
   title: string;
   pgn: string;
@@ -129,6 +166,8 @@ export interface ReplayData {
   termination: Termination | null;
   playedAt: string;
   orientation: "white" | "black";
+  /** Saya salah satu pemainnya (atau pemilik game offline). */
+  mine: boolean;
   /** Game sudah selesai: hanya game selesai yang boleh dianalisis engine. */
   finished: boolean;
 }
@@ -179,6 +218,7 @@ export async function getOnlineReplay(id: string): Promise<ReplayData | null> {
     termination: g.termination,
     playedAt: g.ended_at ?? g.created_at,
     orientation: g.black_id === me ? "black" : "white",
+    mine: me !== undefined && (g.white_id === me || g.black_id === me),
     finished: g.status === "finished",
   };
 }
@@ -203,6 +243,7 @@ export async function getOfflineReplay(id: string): Promise<ReplayData | null> {
     termination: g.termination,
     playedAt: g.created_at,
     orientation: g.player_color ?? "white",
+    mine: true,
     finished: true,
   };
 }
