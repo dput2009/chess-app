@@ -36,6 +36,8 @@ export interface LeagueInfo {
 
 interface Props {
   initial: GameRow;
+  /** Jam server (ms) saat halaman dirender, untuk tampilan jam di render pertama. */
+  renderedAt: number;
   me: string;
   players: Record<string, PlayerInfo>;
   /** Diisi bila game ini pertandingan liga (tanpa batal/rematch, langkah pertama ≤ 2 menit). */
@@ -52,7 +54,7 @@ const clockFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-
 
 type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
 
-export function OnlineGame({ initial, me, players: initialPlayers, league = null, canModerate = false }: Props) {
+export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, league = null, canModerate = false }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [game, setGame] = useState<GameRow>(initial);
@@ -60,7 +62,9 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
   const [rematch, setRematch] = useState<GameRow | null>(null);
   const [optimistic, setOptimistic] = useState<Optimistic>(null);
   const [offset, setOffset] = useState(0); // jam server − jam perangkat
-  const [now, setNow] = useState(() => Date.now());
+  // Render pertama memakai jam server yang sama di server dan browser; Date.now() di sini membuat
+  // teks jam berbeda saat hidrasi (React #418). Jam perangkat mengambil alih setelah terpasang.
+  const [now, setNow] = useState(renderedAt);
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
@@ -133,6 +137,7 @@ export function OnlineGame({ initial, me, players: initialPlayers, league = null
       } catch {
         /* tetap pakai jam perangkat */
       }
+      if (!cancelled) setNow(Date.now());
     })();
     return () => {
       cancelled = true;

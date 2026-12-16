@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/app-header";
 import { OnlineGame, type LeagueInfo } from "@/components/chess/online-game";
 import { createClient, getCurrentProfile } from "@/lib/supabase/server";
+import { isoFromNow } from "@/lib/league/time";
 import { GAME_COLUMNS, type GameRow, type PlayerInfo } from "@/lib/online";
 
 export const metadata: Metadata = { title: "Permainan" };
@@ -62,5 +63,15 @@ async function GameLoader({ params }: { params: PageProps<"/game/[id]">["params"
   const canModerate = me === (game.league_fixture_id ? leagueManager : game.created_by) || profile?.role === "admin";
 
   // key: komponen di-reset penuh saat berpindah ke game lain (mis. rematch)
-  return <OnlineGame key={game.id} initial={game} me={me} players={players} league={league} canModerate={canModerate} />;
+  return (
+    <OnlineGame
+      key={game.id}
+      initial={game}
+      renderedAt={Date.parse(isoFromNow(0))}
+      me={me}
+      players={players}
+      league={league}
+      canModerate={canModerate}
+    />
+  );
 }
