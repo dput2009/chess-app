@@ -13,7 +13,7 @@ describe("matcher proxy", () => {
   });
 
   it("dilewati untuk aset statis", () => {
-    for (const url of ["/sounds/start.m4a", "/stockfish/stockfish.wasm", "/logo.png", "/_next/static/a.js", "/icon.svg"]) {
+    for (const url of ["/sounds/start.m4a", "/stockfish/stockfish.wasm", "/logo.png", "/_next/static/a.js", "/icon.svg", "/sw.js", "/manifest.webmanifest", "/icons/icon-192.png"]) {
       expect(runs(url), url).toBe(false);
     }
   });

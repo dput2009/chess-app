@@ -107,6 +107,11 @@ export default function AboutPage() {
               Untuk fair-play, setiap langkah online mencatat lama berpikir dan lama aplikasi tidak aktif saat giliran
               Anda.
             </li>
+            <li>
+              Bila Anda menyalakan notifikasi, alamat push perangkat itu disimpan untuk mengirim pesan. Isinya hanya
+              nama pemain, nama liga, dan jam main, terenkripsi sampai ke perangkat Anda. Alamat itu dihapus saat
+              notifikasi dimatikan atau saat Anda keluar akun di perangkat tersebut.
+            </li>
           </ul>
         </section>
 

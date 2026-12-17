@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PushPrompt } from "@/components/push-prompt";
 import { createClient } from "@/lib/supabase/client";
 import { useNow } from "@/lib/use-now";
 import { useOrigin } from "@/lib/use-origin";
@@ -196,6 +197,7 @@ export function MatchRoom({ me, initial, league, players }: Props) {
           </div>
         )}
       </section>
+      {myColor && phase?.kind !== "finished" && <PushPrompt />}
       <p className="px-1 text-xs text-muted">
         Aturan liga: tanpa undo, tanpa batal. Setelah game dimulai, tiap pemain wajib melangkah pertama dalam 2 menit atau kalah.
       </p>

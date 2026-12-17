@@ -16,6 +16,7 @@ import {
   type LeagueRow,
   type MemberRow,
 } from "@/lib/league/types";
+import { PushPrompt } from "@/components/push-prompt";
 import { StatusBadge } from "./status-badge";
 import { StandingsTable } from "./standings-table";
 import { ScheduleList } from "./schedule-list";
@@ -238,6 +239,8 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
         onJoin={() => void rpc("join_league", { p_league_id: id })}
         onLeave={() => void rpc("leave_league", { p_league_id: id })}
       />
+
+      {myMember?.status === "registered" && league.status !== "finished" && league.status !== "cancelled" && <PushPrompt />}
 
       {canManage && (league.status === "registration" || league.status === "pairing") && (
         <ManagerPanel league={league} members={members} allPlayers={allPlayers} busy={busy} onLoadPlayers={() => void loadAllPlayers()} rpc={rpc} />

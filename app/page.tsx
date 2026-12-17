@@ -6,6 +6,7 @@ import { ActiveGames } from "@/components/active-games";
 import { LeagueAlerts } from "@/components/league-alerts";
 import { LiveGames } from "@/components/live-games";
 import { ProfilePrompt } from "@/components/profile-prompt";
+import { PushPrompt } from "@/components/push-prompt";
 import { PageHero, SectionTitle, StatTile } from "@/components/ui/page-hero";
 import { getCurrentProfile } from "@/lib/supabase/server";
 import { listMyGames } from "@/lib/history";
@@ -61,6 +62,7 @@ export default function LobbyPage() {
         <Suspense fallback={null}>
           <ProfilePrompt />
         </Suspense>
+        <PushPrompt className="mb-6" />
 
         <Suspense fallback={null}>
           <LeagueAlerts />

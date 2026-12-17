@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { disablePush } from "@/lib/push";
 import { GameFxSwitch } from "./game-fx-switch";
+import { PushSwitch } from "./push-switch";
 import { ThemeSwitch } from "./theme-switch";
 
 interface Props {
@@ -14,7 +16,7 @@ interface Props {
 
 const item = "block w-full rounded-lg px-3 py-3 text-left text-sm transition hover:bg-surface-2 sm:py-2";
 
-/** Avatar di header → menu Profil, Admin, Tentang, Tema, Suara, Keluar. Satu tombol saja supaya header muat di layar HP sempit. */
+/** Avatar di header → menu Profil, Admin, Tentang, Tema, Suara, Notifikasi, Keluar. Satu tombol saja supaya header muat di layar HP sempit. */
 export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -39,6 +41,14 @@ export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props
   }, [open]);
 
   const close = () => setOpen(false);
+
+  // Perangkat yang sudah keluar tidak boleh terus menerima notifikasi akun ini.
+  async function signOut(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    await Promise.race([disablePush(), new Promise((r) => window.setTimeout(r, 3000))]);
+    form.submit();
+  }
 
   return (
     <div ref={root} className="relative">
@@ -91,9 +101,10 @@ export function AccountMenu({ displayName, username, avatarUrl, isAdmin }: Props
             <ThemeSwitch />
           </div>
           <div className="mt-1 border-t border-line pt-1">
+            <PushSwitch />
             <GameFxSwitch />
           </div>
-          <form action="/auth/signout" method="post" className="mt-1 border-t border-line pt-1">
+          <form action="/auth/signout" method="post" onSubmit={(e) => void signOut(e)} className="mt-1 border-t border-line pt-1">
             <button className={`${item} text-danger`}>Keluar</button>
           </form>
         </div>

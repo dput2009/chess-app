@@ -12,6 +12,7 @@ const fraunces = Fraunces({ variable: "--font-fraunces", subsets: ["latin"], wei
 export const metadata: Metadata = {
   title: { default: "Bidak — catur bersama teman", template: "%s · Bidak" },
   description: "Main catur online dengan teman, lawan komputer, dan liga tertutup.",
+  appleWebApp: { capable: true, title: "Bidak", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

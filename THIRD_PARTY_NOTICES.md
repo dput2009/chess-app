@@ -20,6 +20,12 @@ Komponen di bawah ini milik pihak lain dan tetap memakai lisensinya masing-masin
 Dependensi tidak langsung lainnya memakai lisensi MIT, ISC, 0BSD, Apache-2.0, atau BSD.
 Daftar lengkapnya ada di `package-lock.json`.
 
+## Hanya di server, tidak dikirim ke browser
+
+| Komponen | Pemilik | Lisensi | Sumber |
+|---|---|---|---|
+| web-push 4.0.0 (Edge Function `push-send`) | Marco Castelluccio dan kontributor web-push-libs | MPL-2.0 | https://github.com/web-push-libs/web-push |
+
 ## Metode, bukan kode
 
 Rumus akurasi permainan (`lib/analysis/accuracy.ts`) ditulis ulang dari metode yang

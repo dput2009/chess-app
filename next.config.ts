@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
         source: "/stockfish/:file(stockfish-19-lite-single\\.(?:js|wasm))",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      {
+        // Service worker notifikasi: selalu periksa versi terbaru.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Content-Security-Policy", value: "default-src 'self'" },
+        ],
+      },
     ];
   },
   turbopack: {
