@@ -4,6 +4,7 @@ import { isStillLive, timeControlLabel } from "@/lib/online";
 import { clockState, formatClock, sideToMove } from "@/lib/chess/clock";
 import { isoFromNow } from "@/lib/league/time";
 import { Avatar } from "@/components/league/league-ui";
+import { LiveWatchers, LiveWatchersProvider } from "@/components/live-watchers";
 import { MiniBoard } from "@/components/ui/mini-board";
 import { SectionTitle } from "@/components/ui/page-hero";
 
@@ -48,6 +49,15 @@ export async function LiveGames({ limit = 5, compact = true }: { limit?: number;
   const games = ((data ?? []) as unknown as Row[]).filter((g) => isStillLive(g, now));
   if (compact && games.length === 0) return null;
   const shown = games.slice(0, limit);
+  const cards = (
+    <ul className={compact ? "-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
+      {shown.map((g) => (
+        <li key={g.id} className={compact ? "w-64 shrink-0 snap-start" : ""}>
+          <LiveCard g={g} now={now} watchers={!compact} />
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <section className="mb-10">
@@ -75,14 +85,13 @@ export async function LiveGames({ limit = 5, compact = true }: { limit?: number;
             Tantang teman
           </Link>
         </div>
+      ) : compact ? (
+        cards
       ) : (
-        <ul className={compact ? "-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin]" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3"}>
-          {shown.map((g) => (
-            <li key={g.id} className={compact ? "w-64 shrink-0 snap-start" : ""}>
-              <LiveCard g={g} now={now} />
-            </li>
-          ))}
-        </ul>
+        // Nama penonton hanya di halaman Live: beranda tidak perlu membuka koneksi realtime tambahan
+        <LiveWatchersProvider me={me} games={shown.map((g) => ({ id: g.id, players: [g.white?.id, g.black?.id].filter((x): x is string => Boolean(x)) }))}>
+          {cards}
+        </LiveWatchersProvider>
       )}
     </section>
   );
@@ -104,7 +113,7 @@ function PlayerLine({ p, ms, side, toMove, running }: { p: Person | null; ms: nu
   );
 }
 
-function LiveCard({ g, now }: { g: Row; now: number }) {
+function LiveCard({ g, now, watchers }: { g: Row; now: number; watchers: boolean }) {
   const clock = clockState(g, now);
   const turn = sideToMove(g.ply);
   return (
@@ -124,6 +133,7 @@ function LiveCard({ g, now }: { g: Row; now: number }) {
       <div className="space-y-2 p-3">
         <PlayerLine p={g.black} ms={clock.blackMs} side="b" toMove={turn === "b"} running={clock.running === "b"} />
         <PlayerLine p={g.white} ms={clock.whiteMs} side="w" toMove={turn === "w"} running={clock.running === "w"} />
+        {watchers && <LiveWatchers gameId={g.id} />}
         <div className="flex items-center gap-2 border-t border-line/60 pt-2 text-xs text-muted">
           <span>⏱ {timeControlLabel(g.base_ms, g.inc_ms)}</span>
           <span>· {Math.ceil(g.ply / 2)} langkah</span>
