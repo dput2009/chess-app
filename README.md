@@ -20,7 +20,8 @@ Proyek belajar/portofolio.
 | F4c | Sinyal fair-play untuk pengelola liga | ⏳ |
 | F5 | Lisensi, halaman Tentang, halaman 404/galat | ✅ |
 | F5a | Tema Sistem / Terang / Gelap, daftar penonton live | ✅ |
-| F5b | Suara langkah | ⏳ |
+| F5b | Suara game (mulai, skak, skakmat, menyerah) | ✅ |
+| F5c | Notifikasi push (jadwal, room dibuka, lawan menunggu) | ✅ |
 
 ## Menjalankan lokal
 ```bash
@@ -41,6 +42,12 @@ Merge/push ke `main` = deploy otomatis:
 - **Frontend** → integrasi Git Vercel (preview URL untuk branch/PR lain).
 - **Supabase** (migration + Edge Functions) → `.github/workflows/deploy-supabase.yml`, hanya jalan kalau folder `supabase/` berubah.
   Butuh GitHub Secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, `SUPABASE_DB_PASSWORD`; tanpa itu job dilewati dengan warning.
+
+### Notifikasi push
+Trigger database mengisi `private.push_outbox`, lalu memanggil Edge Function `push-send` lewat `pg_net`. Yang perlu disiapkan sekali per proyek:
+- Secret Edge Function: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `PUSH_DISPATCH_SECRET`.
+- Supabase Vault: `push_dispatch_url` (alamat fungsi `push-send`) dan `push_dispatch_secret` (sama dengan `PUSH_DISPATCH_SECRET`). Tanpa keduanya notifikasi tidak dikirim, dan bagian lain tetap berjalan.
+- Deploy fungsi dengan `--no-verify-jwt`; fungsi memeriksa rahasianya sendiri.
 
 ## Keamanan
 - Akun baru aktif lewat tautan undangan (tantangan atau liga); admin bisa membuka pendaftaran untuk umum. Email pemain tidak bisa dibaca dari aplikasi.
