@@ -96,9 +96,21 @@ export function nightCount(totalRounds: number, roundsPerNight: number): number 
   return totalRounds <= 0 ? 0 : nightOf(totalRounds, roundsPerNight) + 1;
 }
 
-/** Jam mulai malam ke-n (0-based) pada liga per tanggal. */
-export function nightStartIso(firstRoundAt: string, intervalDays: number, night: number): string {
-  return new Date(Date.parse(firstRoundAt) + night * intervalDays * 86_400_000).toISOString();
+/** Jam mulai malam ke-n (0-based) pada liga per tanggal. Tanggal libur (WIB, YYYY-MM-DD) dilewati. */
+export function nightStartIso(firstRoundAt: string, intervalDays: number, night: number, offDates: string[] = []): string {
+  const off = new Set(offDates);
+  let left = night;
+  for (let k = 0; ; k++) {
+    const iso = new Date(Date.parse(firstRoundAt) + k * Math.max(1, intervalDays) * 86_400_000).toISOString();
+    // tiap tanggal libur melewati paling banyak satu calon malam, jadi perulangan ini selalu selesai
+    if (off.has(isoToWibInput(iso).slice(0, 10))) continue;
+    if (left-- === 0) return iso;
+  }
+}
+
+/** "2026-12-24" → "24 Des" */
+export function formatDayMonth(date: string): string {
+  return new Intl.DateTimeFormat("id-ID", { timeZone: TZ, day: "numeric", month: "short" }).format(new Date(`${date}T12:00:00${WIB_OFFSET}`));
 }
 
 /** Perkiraan durasi game (untuk kalender): 2 × waktu dasar + 40 langkah × increment × 2. */

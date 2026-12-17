@@ -20,6 +20,8 @@ export interface LeagueRow {
   round_interval_days: number | null;
   /** Ronde per malam (mode dated). Ronde ke-2 dst. dirangkai per pemain. */
   rounds_per_night: number;
+  /** Tanggal tanpa pertandingan (WIB, YYYY-MM-DD). */
+  off_dates: string[];
   session_break_min: number;
   open_before_min: number;
   grace_min: number;
@@ -30,7 +32,7 @@ export interface LeagueRow {
 }
 
 export const LEAGUE_COLUMNS =
-  "id, name, description, created_by, base_ms, inc_ms, double_round_robin, status, schedule_mode, registration_until, first_round_at, round_interval_days, rounds_per_night, session_break_min, open_before_min, grace_min, max_players, published_at, finished_at, created_at";
+  "id, name, description, created_by, base_ms, inc_ms, double_round_robin, status, schedule_mode, registration_until, first_round_at, round_interval_days, rounds_per_night, off_dates, session_break_min, open_before_min, grace_min, max_players, published_at, finished_at, created_at";
 
 export interface MemberRow {
   league_id: string;

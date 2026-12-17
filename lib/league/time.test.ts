@@ -113,5 +113,9 @@ describe("ronde per malam", () => {
     expect(isoToWibInput(nightStartIso(first, 1, 0))).toBe("2026-12-17T20:00");
     expect(isoToWibInput(nightStartIso(first, 1, 8))).toBe("2026-12-25T20:00");
     expect(isoToWibInput(nightStartIso(first, 7, 1))).toBe("2026-12-24T20:00");
+    // tanggal libur dilewati, malam sesudahnya bergeser
+    const off = ["2026-12-24", "2026-12-25"];
+    expect([0, 6, 7, 10].map((n) => isoToWibInput(nightStartIso(first, 1, n, off)).slice(0, 10))).toEqual(["2026-12-17", "2026-12-23", "2026-12-26", "2026-12-29"]);
+    expect(isoToWibInput(nightStartIso(first, 7, 1, off)).slice(0, 10)).toBe("2026-12-31");
   });
 });

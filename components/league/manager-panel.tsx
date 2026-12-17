@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { PlayerInfo } from "@/lib/online";
 import type { LeagueRow, MemberRow } from "@/lib/league/types";
-import { isoToWibInput, wibInputToIso } from "@/lib/league/time";
+import { formatDayMonth, isoToWibInput, wibInputToIso } from "@/lib/league/time";
 import { ReopenRegistration } from "./reopen-registration";
 
 interface Props {
@@ -23,6 +23,8 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [pick, setPick] = useState("");
+  const [off, setOff] = useState<string[]>(league.off_dates);
+  const [offPick, setOffPick] = useState("");
   const memberIds = new Set(members.map((m) => m.player_id));
   const candidates = (allPlayers ?? []).filter((p) => !memberIds.has(p.id));
   const count = members.filter((m) => m.status === "registered").length;
@@ -126,6 +128,8 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
               p_grace_min: Number(fd.get("grace_min")),
               p_rounds_per_night: league.schedule_mode === "dated" ? Number(fd.get("rounds_per_night")) : null,
               p_session_break_min: Number(fd.get("break_min")),
+              // tanggal yang sudah dipilih tetapi belum ditekan "Tambah" ikut disimpan
+              p_off_dates: league.schedule_mode === "dated" ? [...new Set([...off, ...(offPick ? [offPick] : [])])].sort() : null,
             });
           }}
         >
@@ -145,9 +149,46 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
           )}
           {league.schedule_mode === "dated" && (
             <label className="text-xs text-muted">
-              Ronde per malam
+              Game per pemain per malam
               <input name="rounds_per_night" type="number" min={1} max={6} defaultValue={league.rounds_per_night} className={`${field} mt-1`} />
             </label>
+          )}
+          {league.schedule_mode === "dated" && (
+            <div className="text-xs text-muted sm:col-span-2">
+              <label htmlFor="off_pick">Tanggal libur (malam berikutnya bergeser)</label>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                {off.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setOff(off.filter((x) => x !== d))}
+                    aria-label={`Hapus libur ${formatDayMonth(d)}`}
+                    className="rounded-full border border-line bg-surface-2 px-3 py-2 text-sm text-text hover:border-danger/60 sm:py-1"
+                  >
+                    {formatDayMonth(d)} ✕
+                  </button>
+                ))}
+                <input
+                  id="off_pick"
+                  type="date"
+                  value={offPick}
+                  min={isoToWibInput(league.first_round_at).slice(0, 10)}
+                  onChange={(e) => setOffPick(e.target.value)}
+                  className="rounded-lg border border-line bg-ink px-3 py-2.5 text-base sm:py-2 sm:text-sm"
+                />
+                <button
+                  type="button"
+                  disabled={!offPick}
+                  onClick={() => {
+                    setOff([...new Set([...off, offPick])].sort());
+                    setOffPick("");
+                  }}
+                  className="rounded-lg border border-line px-3 py-2.5 text-sm disabled:opacity-40 sm:py-2"
+                >
+                  Tambah
+                </button>
+              </div>
+            </div>
           )}
           <label className="text-xs text-muted">
             Jeda antar game (menit)
@@ -169,7 +210,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
           {league.status === "pairing" && (
             <p className="text-xs text-muted sm:col-span-2">
               Menyimpan akan menghitung ulang jam semua pertandingan (jam yang diatur manual ikut terhapus). Mengubah
-              ronde per malam mengacak ulang jadwal. Memperpanjang batas pendaftaran membuka pendaftaran lagi dan menghapus jadwal.
+              jumlah game per malam mengacak ulang jadwal. Memperpanjang batas pendaftaran membuka pendaftaran lagi dan menghapus jadwal.
             </p>
           )}
         </form>

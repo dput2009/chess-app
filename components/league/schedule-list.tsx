@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerInfo } from "@/lib/online";
 import { FIXTURE_STATUS_LABEL, type FixtureRow, type LeagueRow } from "@/lib/league/types";
-import { formatDateTime, formatTime, isoToWibInput, nightOf, nightStartIso, wibInputToIso } from "@/lib/league/time";
+import { estimatedGameMs, formatDateTime, formatTime, isoToWibInput, nightOf, nightStartIso, wibInputToIso } from "@/lib/league/time";
 import { Avatar, currentRound, isFinished, sideScore } from "./league-ui";
 
 interface Props {
@@ -16,7 +16,8 @@ interface Props {
   me: string;
   canManage: boolean;
   busy: boolean;
-  onReschedule: (fixtureId: string, iso: string) => void;
+  /** Mengembalikan alasan bila ditolak, null bila tersimpan. */
+  onReschedule: (fixtureId: string, iso: string) => Promise<string | null>;
   /** Ronde yang dibuka dari luar (mis. klik sel tabel silang). */
   focusRound?: number | null;
 }
@@ -61,7 +62,7 @@ export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, 
   // Beberapa ronde per malam: ronde dikelompokkan per malam; ronde ke-2 dst. dirangkai per pemain.
   const perNight = league.schedule_mode === "dated" ? Math.max(1, league.rounds_per_night) : 1;
   const night = perNight > 1 ? nightOf(round, perNight) : null;
-  const nightStart = night !== null ? nightStartIso(league.first_round_at, league.round_interval_days ?? 1, night) : null;
+  const nightStart = night !== null ? nightStartIso(league.first_round_at, league.round_interval_days ?? 1, night, league.off_dates) : null;
   const nightDay = nightStart ? isoToWibInput(nightStart).slice(0, 10) : null;
   const showTimes = mode === "mine" || times.length > 1 || (times.length > 0 && chained);
   const roundLabel =
@@ -157,6 +158,7 @@ export function ScheduleList({ league, fixtures, scheduledPlayers, players, me, 
               canManage && (league.status === "active" || league.status === "pairing") && (f.status === "scheduled" || f.status === "open") && !f.game_id
             }
             busy={busy}
+            slotHint={`${Math.ceil(estimatedGameMs(league.base_ms, league.inc_ms) / 60_000)} menit + jeda ${league.session_break_min} menit`}
             onReschedule={onReschedule}
           />
         ))}
@@ -175,6 +177,7 @@ function MatchCard({
   nightDay,
   canReschedule,
   busy,
+  slotHint,
   onReschedule,
 }: {
   f: FixtureRow;
@@ -186,10 +189,13 @@ function MatchCard({
   nightDay: string | null;
   canReschedule: boolean;
   busy: boolean;
-  onReschedule: (fixtureId: string, iso: string) => void;
+  /** Waktu yang disediakan untuk satu game, mis. "27 menit + jeda 3 menit". */
+  slotHint: string;
+  onReschedule: (fixtureId: string, iso: string) => Promise<string | null>;
 }) {
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(() => (f.scheduled_at ? isoToWibInput(f.scheduled_at) : ""));
+  const [value, setValue] = useState(() => (f.scheduled_at ?? f.chain_after ? isoToWibInput((f.scheduled_at ?? f.chain_after)!) : ""));
+  const [problem, setProblem] = useState<string | null>(null);
   const finished = isFinished(f);
   const mine = f.white_id === me || f.black_id === me;
   const w = sideScore(f, "w");
@@ -243,26 +249,44 @@ function MatchCard({
       {editing && (
         <form
           className="flex flex-wrap items-center gap-2 border-t border-line/50 px-3 py-2 sm:px-4"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             const iso = wibInputToIso(value);
-            if (iso) onReschedule(f.id, iso);
-            setEditing(false);
+            if (!iso) return;
+            const reason = await onReschedule(f.id, iso);
+            setProblem(reason);
+            if (reason === null) setEditing(false);
           }}
         >
+          <label className="flex w-full items-center gap-2 py-1 text-xs">
+            <input type="checkbox" required className="size-4 shrink-0 accent-[var(--color-gold)]" />
+            Kedua pemain sudah sepakat dengan jam baru
+          </label>
           <input
             type="datetime-local"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             required
-            className="min-w-0 flex-1 rounded-lg border border-line bg-ink px-2 py-2 text-base sm:py-1 sm:text-xs"
+            className="w-full min-w-0 rounded-lg border border-line bg-ink px-2 py-2 text-base sm:w-auto sm:flex-1 sm:py-1 sm:text-xs"
           />
           <button disabled={busy} className="rounded-lg bg-gold px-3 py-2 text-xs font-medium text-on-accent sm:py-1">
             Simpan (WIB)
           </button>
-          <button type="button" onClick={() => setEditing(false)} className="px-2 py-2 text-xs text-muted sm:py-1">
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(false);
+              setProblem(null);
+            }}
+            className="px-2 py-2 text-xs text-muted sm:py-1"
+          >
             Batal
           </button>
+          {problem ? (
+            <p role="alert" className="w-full text-xs text-danger">{problem}</p>
+          ) : (
+            <p className="w-full text-xs text-muted">Bentrok diperiksa saat disimpan. Satu game dihitung {slotHint}.</p>
+          )}
         </form>
       )}
     </li>

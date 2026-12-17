@@ -86,10 +86,10 @@ export function LeagueForm({ defaults }: { defaults: { registrationUntil: string
         )}
         {mode === "dated" && (
           <div>
-            <label htmlFor="rounds_per_night" className={label}>Ronde per malam</label>
+            <label htmlFor="rounds_per_night" className={label}>Game per pemain per malam</label>
             <select id="rounds_per_night" name="rounds_per_night" defaultValue="1" className={field}>
               {[1, 2, 3, 4, 5, 6].map((r) => (
-                <option key={r} value={r}>{r === 1 ? "1 ronde (1 game per pemain)" : `${r} ronde (${r} game per pemain)`}</option>
+                <option key={r} value={r}>{r} game</option>
               ))}
             </select>
           </div>

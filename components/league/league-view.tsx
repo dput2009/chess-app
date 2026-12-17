@@ -7,7 +7,7 @@ import { useNow } from "@/lib/use-now";
 import { useOrigin } from "@/lib/use-origin";
 import { friendlyError, timeControlLabel, type PlayerInfo } from "@/lib/online";
 import { computeStandings } from "@/lib/league/standings";
-import { fixturePhase, formatCountdown, formatDateTime, nightCount } from "@/lib/league/time";
+import { fixturePhase, formatCountdown, formatDateTime, formatDayMonth, nightCount } from "@/lib/league/time";
 import {
   FIXTURE_COLUMNS,
   LEAGUE_COLUMNS,
@@ -115,6 +115,15 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
     if (error) showToast(friendlyError(error.message));
     void refetch();
     return error ? null : data;
+  }
+
+  /** Jadwal ulang satu pertandingan. Mengembalikan penjelasan bila ditolak (mis. bentrok), null bila tersimpan. */
+  async function reschedule(fixtureId: string, iso: string): Promise<string | null> {
+    setBusy(true);
+    const { error } = await supabase.rpc("reschedule_fixture", { p_fixture_id: fixtureId, p_at: iso });
+    setBusy(false);
+    void refetch();
+    return error ? [friendlyError(error.message), error.details].filter(Boolean).join(" ") : null;
   }
 
   async function loadAllPlayers() {
@@ -314,7 +323,7 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
               canManage={canManage}
               busy={busy}
               focusRound={focusRound}
-              onReschedule={(fixtureId, iso) => void rpc("reschedule_fixture", { p_fixture_id: fixtureId, p_at: iso })}
+              onReschedule={reschedule}
             />
           </>
         )}
@@ -512,7 +521,8 @@ function scheduleSummary(league: LeagueRow, fixtures: FixtureRow[]): string {
   const days = league.round_interval_days ?? 7;
   const every = days === 1 ? "tiap hari" : days === 7 ? "tiap minggu" : `tiap ${days} hari`;
   const rounds = fixtures.reduce((m, f) => Math.max(m, f.round), 0);
-  if (league.rounds_per_night <= 1) return `Ronde ${every}`;
+  const off = league.off_dates.length > 0 ? ` · libur ${league.off_dates.map(formatDayMonth).join(", ")}` : "";
+  if (league.rounds_per_night <= 1) return `Ronde ${every}${off}`;
   const nights = rounds > 0 ? ` · ${nightCount(rounds, league.rounds_per_night)} malam` : "";
-  return `${league.rounds_per_night} ronde per malam, ${every}${nights}`;
+  return `${league.rounds_per_night} game per pemain per malam, ${every}${nights}${off}`;
 }
