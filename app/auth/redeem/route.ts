@@ -19,10 +19,16 @@ export async function GET(request: NextRequest) {
   const { data: claims } = await supabase.auth.getClaims();
   if (!claims?.claims?.sub) return NextResponse.redirect(`${origin}/login?next=${encodeURIComponent(next)}`);
 
-  const { data: status, error } = await supabase.rpc("redeem_invite", { p_kind: kind, p_ref: ref });
+  let { data: status, error } = await supabase.rpc("redeem_invite", { p_kind: kind, p_ref: ref });
+  if (!error && status === "pending" && kind !== "check") {
+    // Tautannya tidak berlaku, tetapi admin mungkin sudah mengizinkan akun ini.
+    ({ data: status, error } = await supabase.rpc("redeem_invite", { p_kind: "check", p_ref: null }));
+  }
   if (error || status !== "active") {
-    const reason = status === "blocked" ? "blocked" : kind === "check" ? "pending" : "invalid_invite";
-    return NextResponse.redirect(`${origin}/welcome?reason=${reason}`);
+    const reason = status === "blocked" ? "blocked" : kind === "check" ? "pending" : kind === "league" ? "league_closed" : "invalid_invite";
+    // tautannya ikut dibawa supaya "Cek lagi" mencoba undangan yang sama
+    const retry = kind === "check" ? "" : `&next=${encodeURIComponent(next)}`;
+    return NextResponse.redirect(`${origin}/welcome?reason=${reason}${retry}`);
   }
 
   // Sesi baru supaya klaim member di JWT ikut berubah (proxy membaca klaim ini).

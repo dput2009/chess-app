@@ -472,12 +472,16 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
               {game.status === "aborted" && "Permainan dibatalkan"}
             </p>
           </div>
-          {watcherIds.length > 0 && <WatchersBadge ids={watcherIds} players={players} me={me} />}
           <span
             title={live === "online" ? "Tersambung realtime" : "Menyambungkan…"}
             className={`mt-1.5 size-2.5 shrink-0 rounded-full ${live === "online" ? "bg-ok" : live === "offline" ? "bg-danger" : "animate-pulse bg-gold"}`}
           />
         </div>
+
+        {/* Selalu ada selama game berjalan, supaya tombol di bawahnya tidak bergeser saat penonton datang atau pergi */}
+        {(game.status === "active" || (game.status === "finished" && watcherIds.length > 0)) && (
+          <Watchers ids={watcherIds} players={players} me={me} />
+        )}
 
         {/* Menunggu lawan: bagikan undangan */}
         {game.status === "waiting" && isPlayer && (
@@ -721,8 +725,19 @@ function RematchButton({
   );
 }
 
-/** "👁 N menonton" → daftar penonton (nama & username). Data dari presence realtime. */
-function WatchersBadge({ ids, players, me }: { ids: string[]; players: Record<string, PlayerInfo>; me: string }) {
+function WatcherAvatar({ player, className }: { player: PlayerInfo | undefined; className: string }) {
+  return player?.avatar_url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={player.avatar_url} alt="" referrerPolicy="no-referrer" className={`shrink-0 rounded-full border border-line ${className}`} />
+  ) : (
+    <span className={`grid shrink-0 place-items-center rounded-full border border-line bg-surface-2 text-xs ${className}`}>
+      {(player?.display_name ?? "?").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+/** Baris "👁 N menonton: nama, nama". Diketuk → daftar lengkap. Data dari presence realtime. */
+function Watchers({ ids, players, me }: { ids: string[]; players: Record<string, PlayerInfo>; me: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -745,13 +760,17 @@ function WatchersBadge({ ids, players, me }: { ids: string[]; players: Record<st
     };
   }, [open]);
 
+  if (ids.length === 0) {
+    return <p className="flex h-11 shrink-0 items-center border-b border-line px-4 text-xs text-muted">👁 Belum ada penonton</p>;
+  }
+
   const list = ids
     .map((id) => ({ id, p: players[id] }))
     .sort((a, b) => (a.p?.display_name ?? "~").localeCompare(b.p?.display_name ?? "~", "id"));
   const names = list.map(({ id, p }) => (p?.display_name ?? "Memuat…") + (id === me ? " (Anda)" : "")).join(", ");
 
   return (
-    <div ref={root} className="relative shrink-0">
+    <div ref={root} className="relative shrink-0 border-b border-line">
       <button
         ref={trigger}
         type="button"
@@ -759,27 +778,28 @@ function WatchersBadge({ ids, players, me }: { ids: string[]; players: Record<st
         aria-expanded={open}
         aria-controls="watchers-list"
         title={`Sedang menonton: ${names}`}
-        className="-my-1 rounded-lg px-2 py-1 text-xs text-muted transition hover:bg-surface-2 hover:text-text"
+        className="flex h-11 w-full items-center gap-2 px-4 text-left text-xs transition hover:bg-surface-2"
       >
-        👁 {ids.length} menonton <span aria-hidden>▾</span>
+        <span className="shrink-0 text-muted">👁 {ids.length} menonton</span>
+        <span className="flex shrink-0 -space-x-1.5" aria-hidden>
+          {list.slice(0, 3).map(({ id, p }) => (
+            <WatcherAvatar key={id} player={p} className="size-6" />
+          ))}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm">{names}</span>
+        <span aria-hidden className="shrink-0 text-muted">
+          {open ? "▴" : "▾"}
+        </span>
       </button>
       {open && (
         <div
           id="watchers-list"
-          className="absolute right-0 top-full z-30 mt-1 max-h-72 w-60 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/50"
+          className="absolute inset-x-2 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-2xl shadow-black/50"
         >
-          <div className="px-2.5 pt-1 pb-1.5 text-xs uppercase tracking-wider text-muted">Sedang menonton</div>
           <ul>
             {list.map(({ id, p }) => (
               <li key={id} className="flex items-center gap-2.5 rounded-lg px-2.5 py-2">
-                {p?.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.avatar_url} alt="" referrerPolicy="no-referrer" className="size-7 rounded-full border border-line" />
-                ) : (
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface-2 text-xs">
-                    {(p?.display_name ?? "?").slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <WatcherAvatar player={p} className="size-7" />
                 <span className="min-w-0">
                   <span className="block truncate text-sm">
                     {p?.display_name ?? "Memuat…"}

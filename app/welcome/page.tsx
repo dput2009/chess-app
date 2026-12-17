@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
+import { safeNextPath } from "@/lib/safe-next";
 import { getCurrentProfile } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Menunggu undangan" };
 
 const REASONS: Record<string, string> = {
   invalid_invite:
-    "Tautan undangan itu sudah tidak berlaku (tantangan sudah diterima/dibatalkan, lewat 1 jam sejak dibuat, atau pendaftaran liga sudah ditutup). Minta tautan baru dari teman Anda.",
+    "Tautan tantangan itu sudah tidak berlaku (sudah diterima, dibatalkan, atau lewat 1 jam sejak dibuat). Minta tautan baru dari teman Anda.",
+  league_closed: "Pendaftaran liga ini sedang ditutup. Minta pengelola liga membukanya kembali, lalu tekan Cek lagi.",
   pending: "Akun Anda belum terdaftar di daftar admin dan pendaftaran umum sedang ditutup.",
   refresh: "Akun sudah aktif, tetapi sesi belum diperbarui. Silakan keluar lalu masuk lagi.",
 };
@@ -29,6 +31,8 @@ export default function WelcomePage(props: PageProps<"/welcome">) {
 async function WelcomeBody({ searchParams }: { searchParams: PageProps<"/welcome">["searchParams"] }) {
   const [profile, sp] = await Promise.all([getCurrentProfile(), searchParams]);
   const reason = typeof sp.reason === "string" ? REASONS[sp.reason] : undefined;
+  const next = safeNextPath(typeof sp.next === "string" ? sp.next : null);
+  const retryHref = next === "/" ? "/auth/redeem" : `/auth/redeem?next=${encodeURIComponent(next)}`;
 
   if (profile?.status === "active") {
     return (
@@ -57,7 +61,7 @@ async function WelcomeBody({ searchParams }: { searchParams: PageProps<"/welcome
       </p>
       {reason && <p className="mt-3 rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-sm">{reason}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
-        <a href="/auth/redeem" className="rounded-xl bg-gold px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-gold-strong">
+        <a href={retryHref} className="rounded-xl bg-gold px-4 py-2.5 text-sm font-medium text-on-accent hover:bg-gold-strong">
           Cek lagi
         </a>
         <Link href="/profile" className="rounded-xl border border-line bg-surface-2 px-4 py-2.5 text-sm hover:border-muted">

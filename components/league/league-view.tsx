@@ -21,6 +21,7 @@ import { StatusBadge } from "./status-badge";
 import { StandingsTable } from "./standings-table";
 import { ScheduleList } from "./schedule-list";
 import { ManagerPanel } from "./manager-panel";
+import { ReopenRegistration } from "./reopen-registration";
 import { Crosstable } from "./crosstable";
 import { Avatar, Tabs, currentRound, isFinished } from "./league-ui";
 
@@ -244,6 +245,15 @@ export function LeagueView({ me, isAdmin, initialLeague, initialMembers, initial
 
       {canManage && (league.status === "registration" || league.status === "pairing") && (
         <ManagerPanel league={league} members={members} allPlayers={allPlayers} busy={busy} onLoadPlayers={() => void loadAllPlayers()} rpc={rpc} />
+      )}
+
+      {/* Terlanjur dipublikasikan: masih bisa dibuka lagi selama belum ada room yang dibuka */}
+      {canManage && league.status === "active" && fixtures.every((f) => f.status === "scheduled") && (
+        <section className="rounded-2xl border border-line bg-surface p-4">
+          <h2 className="font-semibold">Panel pengelola</h2>
+          <p className="mt-0.5 mb-3 text-xs text-muted">Jadwal sudah dipublikasikan dan pendaftaran tertutup. Bisa dibuka lagi sampai room pertama dibuka.</p>
+          <ReopenRegistration league={league} busy={busy} rpc={rpc} />
+        </section>
       )}
 
       <Tabs

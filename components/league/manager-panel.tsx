@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PlayerInfo } from "@/lib/online";
 import type { LeagueRow, MemberRow } from "@/lib/league/types";
 import { isoToWibInput, wibInputToIso } from "@/lib/league/time";
+import { ReopenRegistration } from "./reopen-registration";
 
 interface Props {
   league: LeagueRow;
@@ -20,6 +21,7 @@ const btn = "rounded-xl border border-line bg-surface-2 px-3 py-3 text-sm transi
 /** Alat pengelola sebelum liga dimulai: peserta, jadwal, acak, publikasi, batal. */
 export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers, rpc }: Props) {
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [pick, setPick] = useState("");
   const memberIds = new Set(members.map((m) => m.player_id));
   const candidates = (allPlayers ?? []).filter((p) => !memberIds.has(p.id));
@@ -33,7 +35,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
         <p className="text-xs text-muted">
           {league.status === "registration"
             ? "Buat jadwal kapan saja — pendaftaran otomatis ditutup. Jadwal masih bisa diacak ulang sebelum dipublikasikan."
-            : "Periksa jadwal di bawah. Acak ulang bila perlu, lalu publikasikan. Setelah publikasi jadwal terkunci."}
+            : "Pendaftaran tertutup: tautan liga tidak menerima pemain baru. Periksa jadwal di bawah, acak ulang bila perlu, lalu publikasikan."}
         </p>
       </header>
 
@@ -46,16 +48,38 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
         >
           {league.status === "registration" ? `🎲 Acak & buat jadwal (${count} peserta)` : "🎲 Acak ulang jadwal"}
         </button>
-        {league.status === "pairing" && (
+        {league.status === "pairing" && !confirmPublish && (
           <button
             type="button"
             disabled={busy}
-            onClick={() => void rpc("publish_league", { p_league_id: id })}
+            onClick={() => setConfirmPublish(true)}
             className={`${btn} border-gold bg-gold font-semibold text-on-accent hover:border-gold`}
           >
             ✓ Publikasikan & kunci jadwal
           </button>
         )}
+        {league.status === "pairing" && confirmPublish && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gold/50 bg-gold/10 p-3 text-sm sm:order-last sm:col-span-2">
+            <span className="min-w-0 flex-1 basis-56">
+              Publikasikan untuk {count} peserta? Pendaftaran tetap tertutup dan semua peserta diberi tahu jadwalnya.
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setConfirmPublish(false);
+                void rpc("publish_league", { p_league_id: id });
+              }}
+              className="rounded-lg bg-gold px-4 py-2.5 font-medium text-on-accent disabled:opacity-40"
+            >
+              Ya, publikasikan
+            </button>
+            <button type="button" onClick={() => setConfirmPublish(false)} className="rounded-lg border border-line px-4 py-2.5">
+              Belum
+            </button>
+          </div>
+        )}
+        {league.status === "pairing" && <ReopenRegistration league={league} busy={busy} rpc={rpc} className="sm:col-span-2" />}
       </div>
 
       <details className="border-t border-line" onToggle={(e) => e.currentTarget.open && onLoadPlayers()}>
@@ -145,7 +169,7 @@ export function ManagerPanel({ league, members, allPlayers, busy, onLoadPlayers,
           {league.status === "pairing" && (
             <p className="text-xs text-muted sm:col-span-2">
               Menyimpan akan menghitung ulang jam semua pertandingan (jam yang diatur manual ikut terhapus). Mengubah
-              ronde per malam mengacak ulang jadwal.
+              ronde per malam mengacak ulang jadwal. Memperpanjang batas pendaftaran membuka pendaftaran lagi dan menghapus jadwal.
             </p>
           )}
         </form>
