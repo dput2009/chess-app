@@ -53,6 +53,13 @@ interface Props {
 const FIRST_MOVE_MS = 120_000;
 /** Masa berlaku tautan tantangan (sama dengan private.challenge_ttl). */
 const CHALLENGE_TTL_MS = 3_600_000;
+/** Batas tunggu jawaban game-move (biasanya < 1 dtk) dan jumlah percobaan kirim. */
+const MOVE_TIMEOUT_MS = 6_000;
+const MOVE_ATTEMPTS = 2;
+const FETCH_TIMEOUT_MS = 6_000;
+/** Cek ulang ke server: cepat saat menunggu lawan atau realtime putus, lambat selain itu. */
+const POLL_FAST_MS = 3_000;
+const POLL_SLOW_MS = 10_000;
 const clockFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
 type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
@@ -89,10 +96,39 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
     window.setTimeout(() => setToast((t) => (t === msg ? null : t)), 3500);
   }, []);
 
-  const refetch = useCallback(async () => {
-    const { data } = await supabase.from("games").select(GAME_COLUMNS).eq("id", id).maybeSingle();
-    if (data) setGame((prev) => newerGame(prev, data as GameRow));
+  /** Baca baris game terbaru. Dibatasi waktu supaya jaringan macet tidak menumpuk permintaan. */
+  const fetchGame = useCallback(async (): Promise<GameRow | null> => {
+    const { data } = await supabase
+      .from("games")
+      .select(GAME_COLUMNS)
+      .eq("id", id)
+      .abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS))
+      .maybeSingle();
+    return (data as GameRow | null) ?? null;
   }, [id, supabase]);
+
+  const refetch = useCallback(async () => {
+    const data = await fetchGame();
+    if (data) setGame((prev) => newerGame(prev, data));
+  }, [fetchGame]);
+
+  // Cek ringan berkala: hanya tiga kolom kecil; baris lengkap (PGN) diambil bila ada yang berubah.
+  const gameRef = useRef(game);
+  useEffect(() => {
+    gameRef.current = game;
+  }, [game]);
+  const pulse = useCallback(async () => {
+    const { data } = await supabase
+      .from("games")
+      .select("ply, status, draw_offer_by")
+      .eq("id", id)
+      .abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS))
+      .maybeSingle();
+    const cur = gameRef.current;
+    if (data && (data.ply !== cur.ply || data.status !== cur.status || data.draw_offer_by !== cur.draw_offer_by)) {
+      await refetch();
+    }
+  }, [id, refetch, supabase]);
 
   // --- Sesi login -------------------------------------------------------------
   // Sesi bisa dicabut dari luar (keluar di perangkat lain, token kedaluwarsa saat HP tidur).
@@ -110,6 +146,7 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
         supabase.functions.invoke("game-move", {
           body,
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          timeout: MOVE_TIMEOUT_MS,
         });
       const is401 = (e: unknown) => e instanceof FunctionsHttpError && e.context.status === 401;
 
@@ -280,6 +317,25 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
   const myTurn = game.status === "active" && myColor === turn && !activeOptimistic;
   // Fair-play: catat lama aplikasi tidak aktif selama giliran saya
   const readAwayMs = useAwayTime(myTurn, game.ply);
+
+  // --- Jaring pengaman realtime ----------------------------------------------
+  // Pembaruan realtime bisa terlewat (sambungan putus diam-diam, HP pindah jaringan, jeda sesaat
+  // setelah berlangganan). Tanpa ini papan tertinggal sementara jam di server terus berjalan.
+  useEffect(() => {
+    if (game.status !== "active" && game.status !== "waiting") return;
+    const fast = game.status === "active" && (!myTurn || live !== "online");
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") void pulse();
+    }, fast ? POLL_FAST_MS : POLL_SLOW_MS);
+    const wake = () => void pulse();
+    window.addEventListener("online", wake);
+    window.addEventListener("focus", wake);
+    return () => {
+      window.clearInterval(t);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("focus", wake);
+    };
+  }, [game.status, live, myTurn, pulse]);
   const outcome = game.status === "finished" && game.result && game.termination
     ? { result: game.result, termination: game.termination }
     : null;
@@ -293,24 +349,44 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
   );
 
   // --- Kirim langkah --------------------------------------------------------
+  // Permintaan yang tidak dijawab (jaringan macet) dibatasi waktu lalu dikirim ulang sekali.
+  // Aman diulang: server menolak langkah kedua lewat expected_ply.
   async function submitMove(uci: string, basePly: number) {
-    const { data, error } = await callGameMove({
-      action: "move",
-      game_id: id,
-      uci,
-      expected_ply: basePly,
-      blur_ms: readAwayMs(basePly),
-    });
-    if (error) {
-      let body: { error?: string; game?: GameRow } = {};
-      if (error instanceof FunctionsHttpError) body = await error.context.json().catch(() => ({}));
-      setOptimistic(null);
-      if (body.game) setGame((prev) => newerGame(prev, body.game!));
-      else void refetch();
-      showToast(friendlyError(body.error ?? error.message));
-      return;
+    for (let attempt = 1; ; attempt++) {
+      const { data, error } = await callGameMove({
+        action: "move",
+        game_id: id,
+        uci,
+        expected_ply: basePly,
+        blur_ms: readAwayMs(basePly),
+      });
+      if (!error) {
+        if (data?.game) setGame((prev) => newerGame(prev, data.game as GameRow));
+        return;
+      }
+      if (error instanceof FunctionsHttpError) {
+        const body: { error?: string; game?: GameRow } = await error.context.json().catch(() => ({}));
+        setOptimistic(null);
+        if (body.game) setGame((prev) => newerGame(prev, body.game!));
+        else void refetch();
+        // Kiriman pertama ternyata sudah masuk: bukan kesalahan pemain.
+        const landed = attempt > 1 && body.error === "STALE_STATE";
+        if (!landed) showToast(friendlyError(body.error ?? error.message));
+        return;
+      }
+      // Tidak ada jawaban. Langkah mungkin sudah masuk: cek dulu sebelum mengirim ulang.
+      const fresh = await fetchGame().catch(() => null);
+      if (fresh && fresh.ply > basePly) {
+        setGame((prev) => newerGame(prev, fresh));
+        return;
+      }
+      if (attempt >= MOVE_ATTEMPTS) {
+        setOptimistic(null);
+        showToast("Langkah belum terkirim. Periksa koneksi, lalu coba lagi.");
+        return;
+      }
+      showToast("Koneksi lambat — mengirim ulang langkah…");
     }
-    if (data?.game) setGame((prev) => newerGame(prev, data.game as GameRow));
   }
 
   const onMove = ({ from, to, promotion }: BoardMove) => {
