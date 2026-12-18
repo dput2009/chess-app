@@ -12,7 +12,7 @@ export function badgeKinds(o: GameOutcome): Record<Color, Kind> {
   const lose: Kind =
     o.termination === "checkmate"
       ? "mate"
-      : o.termination === "resign"
+      : o.termination === "resign" || o.termination === "abandoned"
         ? "resign"
         : o.termination === "timeout"
           ? "timeout"

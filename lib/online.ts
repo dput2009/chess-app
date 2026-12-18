@@ -43,6 +43,9 @@ export interface PlayerInfo {
 export const DRAW_OFFER_MIN_MOVE = 30;
 export const DRAW_OFFER_MIN_PLY = (DRAW_OFFER_MIN_MOVE - 1) * 2;
 
+/** Terputus selama ini saat giliran sendiri = kalah otomatis. Server: private.abandon_after(). */
+export const ABANDON_MS = 60_000;
+
 export const LEAGUE_TIME_CONTROLS = [
   { key: "3+2", label: "3 + 2", kind: "Blitz", base: 180_000, inc: 2_000 },
   { key: "5+3", label: "5 + 3", kind: "Blitz", base: 300_000, inc: 3_000 },
@@ -89,6 +92,7 @@ const ERRORS: Record<string, string> = {
   NOT_ACTIVE: "Game sudah tidak berjalan.",
   CANNOT_ABORT: "Game hanya bisa dibatalkan sebelum kedua pemain melangkah.",
   CANNOT_OFFER_DRAW: "Remis baru bisa ditawarkan mulai langkah ke-30.",
+  DRAW_OFFER_TOO_SOON: "Anda baru saja menawarkan remis. Tawaran berikutnya bisa 5 langkah setelah tawaran terakhir.",
   CANNOT_REMATCH: "Rematch tidak tersedia untuk game ini.",
   NOT_YOUR_TURN: "Belum giliran Anda.",
   STALE_STATE: "Posisi sudah berubah. Papan diperbarui.",

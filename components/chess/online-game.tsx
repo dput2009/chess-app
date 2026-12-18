@@ -15,12 +15,14 @@ import { PlayerBar } from "./player-bar";
 import { createClient } from "@/lib/supabase/client";
 import { useOrigin } from "@/lib/use-origin";
 import { useAwayTime } from "@/lib/use-away-time";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { replayPgn } from "@/lib/chess/pgn";
 import { repetitionCount } from "@/lib/chess/repetition";
 import { materialInfo } from "@/lib/chess/material";
 import { clockState, formatClock, sideToMove } from "@/lib/chess/clock";
 import { describeOutcome } from "@/lib/chess/status";
 import {
+  ABANDON_MS,
   DRAW_OFFER_MIN_MOVE,
   DRAW_OFFER_MIN_PLY,
   GAME_COLUMNS,
@@ -60,6 +62,10 @@ const FETCH_TIMEOUT_MS = 6_000;
 /** Cek ulang ke server: cepat saat menunggu lawan atau realtime putus, lambat selain itu. */
 const POLL_FAST_MS = 3_000;
 const POLL_SLOW_MS = 10_000;
+/** Denyut pemain saat gilirannya sendiri (server memakainya untuk aturan terputus 60 detik). */
+const HEARTBEAT_MS = 5_000;
+/** Baru tampilkan peringatan terputus setelah beberapa denyut terlewat. */
+const AWAY_WARN_MS = 20_000;
 const clockFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
 type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
@@ -117,18 +123,35 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
   useEffect(() => {
     gameRef.current = game;
   }, [game]);
+  // Pemain di game aktif memakai RPC game_pulse: sekaligus menjadi denyut "saya masih tersambung"
+  // dan memeriksa lawan yang terputus saat gilirannya. Penonton cukup membaca tiga kolom itu.
+  const [pulseInfo, setPulseInfo] = useState<{ okAt: number; oppSeenAt: number | null } | null>(null);
   const pulse = useCallback(async () => {
-    const { data } = await supabase
-      .from("games")
-      .select("ply, status, draw_offer_by")
-      .eq("id", id)
-      .abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS))
-      .maybeSingle();
     const cur = gameRef.current;
-    if (data && (data.ply !== cur.ply || data.status !== cur.status || data.draw_offer_by !== cur.draw_offer_by)) {
+    const playing = cur.status === "active" && (cur.white_id === me || cur.black_id === me);
+    type Brief = { ply: number; status: string; draw_offer_by: string | null };
+    let data: Brief | null = null;
+    if (playing) {
+      const res = await supabase.rpc("game_pulse", { p_game_id: id }).abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS));
+      const d = res.data as (Brief & { opp_seen_at: string | null }) | null;
+      if (!res.error && d) {
+        data = d;
+        setPulseInfo({ okAt: Date.now(), oppSeenAt: d.opp_seen_at ? Date.parse(d.opp_seen_at) : null });
+      }
+    } else {
+      const res = await supabase
+        .from("games")
+        .select("ply, status, draw_offer_by")
+        .eq("id", id)
+        .abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS))
+        .maybeSingle();
+      data = res.data;
+    }
+    const latest = gameRef.current;
+    if (data && (data.ply !== latest.ply || data.status !== latest.status || data.draw_offer_by !== latest.draw_offer_by)) {
       await refetch();
     }
-  }, [id, refetch, supabase]);
+  }, [id, me, refetch, supabase]);
 
   // --- Sesi login -------------------------------------------------------------
   // Sesi bisa dicabut dari luar (keluar di perangkat lain, token kedaluwarsa saat HP tidur).
@@ -323,11 +346,15 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
   // setelah berlangganan). Tanpa ini papan tertinggal sementara jam di server terus berjalan.
   useEffect(() => {
     if (game.status !== "active" && game.status !== "waiting") return;
-    const fast = game.status === "active" && (!myTurn || live !== "online");
+    const playing = game.status === "active" && isPlayer;
+    const every =
+      game.status !== "active" ? POLL_SLOW_MS : !myTurn || live !== "online" ? POLL_FAST_MS : playing ? HEARTBEAT_MS : POLL_SLOW_MS;
+    // Pemain tetap berdenyut walau tab tidak terlihat: yang dinilai sambungan ke server, bukan fokus.
     const t = window.setInterval(() => {
-      if (document.visibilityState === "visible") void pulse();
-    }, fast ? POLL_FAST_MS : POLL_SLOW_MS);
+      if (playing || document.visibilityState === "visible") void pulse();
+    }, every);
     const wake = () => void pulse();
+    if (playing) wake(); // denyut pertama segera, supaya kehadiran tercatat sejak game dibuka
     window.addEventListener("online", wake);
     window.addEventListener("focus", wake);
     return () => {
@@ -335,7 +362,23 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
       window.removeEventListener("online", wake);
       window.removeEventListener("focus", wake);
     };
-  }, [game.status, live, myTurn, pulse]);
+  }, [game.status, isPlayer, live, myTurn, pulse]);
+
+  // Layar tetap menyala selama bermain (layar terkunci = browser berhenti = dianggap terputus).
+  useWakeLock(isPlayer && game.status === "active");
+
+  // --- Aturan terputus 60 detik (hanya saat giliran pemain yang terputus) ------
+  const clockOn = game.status === "active" && game.ply >= 2 && Boolean(game.last_move_at);
+  const whoMoves = clockOn && isPlayer ? (myColor === turn ? "me" : "opp") : null;
+  // Lawan: dihitung dari denyut terakhirnya atau awal gilirannya, mana yang lebih baru (jam server).
+  const oppAwayMs =
+    whoMoves === "opp" && pulseInfo?.oppSeenAt != null
+      ? now + offset - Math.max(pulseInfo.oppSeenAt, Date.parse(game.last_move_at!))
+      : 0;
+  const oppLeftMs = oppAwayMs >= AWAY_WARN_MS ? Math.max(0, ABANDON_MS - oppAwayMs) : null;
+  // Saya: sejak denyut terakhir yang dijawab server.
+  const myAwayMs = whoMoves === "me" && pulseInfo ? now - pulseInfo.okAt : 0;
+  const myLeftMs = myAwayMs >= AWAY_WARN_MS ? Math.max(0, ABANDON_MS - myAwayMs) : null;
   const outcome = game.status === "finished" && game.result && game.termination
     ? { result: game.result, termination: game.termination }
     : null;
@@ -536,9 +579,20 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
             ⟳ Posisi ini sudah muncul 2× — bila terulang lagi, remis otomatis.
           </p>
         )}
+        {myLeftMs !== null && (
+          <p role="alert" className="rounded-xl border border-danger/50 bg-danger/10 px-3 py-2 text-sm">
+            Koneksi ke server terputus. Bila tidak tersambung lagi dalam <b>{formatClock(myLeftMs)}</b>, Anda kalah otomatis.
+          </p>
+        )}
+        {oppLeftMs !== null && (
+          <p role="status" className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2 text-sm">
+            Lawan tidak terhubung. Bila tidak kembali dalam <b>{formatClock(oppLeftMs)}</b>, Anda menang otomatis.
+          </p>
+        )}
         {isPlayer && game.status === "active" && (
           <p className="px-1 text-xs text-muted">
-            Fair-play: lama aplikasi tidak aktif saat giliran Anda dicatat.
+            Fair-play: lama aplikasi tidak aktif saat giliran Anda dicatat. Terputus dari server 1 menit saat giliran Anda =
+            kalah otomatis.
           </p>
         )}
       </section>

@@ -18,7 +18,8 @@ export type Termination =
   | "agreement"
   | "abort"
   | "forfeit"
-  | "expired";
+  | "expired"
+  | "abandoned";
 
 export interface GameOutcome {
   result: GameResult;
@@ -73,6 +74,7 @@ export const TERMINATION_LABEL: Record<Termination, string> = {
   abort: "Dibatalkan",
   forfeit: "Walkover",
   expired: "Kedaluwarsa",
+  abandoned: "Lawan terputus lebih dari 1 menit",
 };
 
 export function describeOutcome(o: GameOutcome): string {
