@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Chess } from "chess.js";
 import type { ShoutDetail } from "@/components/shout-overlay";
 import { isFxOn, subscribeFx } from "@/lib/game-fx";
+import { checkKind } from "@/lib/chess/check-kind";
 
 /**
- * Suara game: "mulai" saat permainan dimulai, "skak" (acak dari dua rekaman) setiap ada langkah
- * baru yang membuat raja diserang ("skak mat" bila langkah itu mengakhiri permainan), "menyerah" saat salah satu pemain menyerah. Melihat langkah lama atau mundur langkah tidak berbunyi.
+ * Suara game: "mulai" saat permainan dimulai, "skak" setiap ada langkah baru yang membuat raja
+ * diserang, "skakmat" bila langkah itu mengakhiri permainan, "menyerah" saat salah satu pemain
+ * menyerah. Melihat langkah lama atau mundur langkah tidak berbunyi.
+ * Tiap rekaman punya ucapannya sendiri (check.m4a = "Skak!", mate.m4a = "Skakmat!"):
+ * jangan dipakai bergantian atau diacak.
  * Suara dan label teksnya bisa dimatikan sendiri-sendiri di menu akun (lib/game-fx.ts).
  */
-const SOUNDS = { start: ["/sounds/start.m4a"], check: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], mate: ["/sounds/check-1.m4a", "/sounds/check-2.m4a"], resign: ["/sounds/resign.m4a"] } as const;
+export const SOUNDS = { start: ["/sounds/start.m4a"], check: ["/sounds/check.m4a"], mate: ["/sounds/mate.m4a"], resign: ["/sounds/resign.m4a"] } as const;
 type Kind = keyof typeof SOUNDS;
 
 const cache = new Map<string, HTMLAudioElement>();
@@ -41,16 +44,6 @@ export function playSound(kind: Kind) {
   window.dispatchEvent(new CustomEvent<ShoutDetail>("bidak:shout", { detail: { kind, ms } }));
   // Browser bisa menolak autoplay sebelum ada interaksi pengguna; abaikan saja.
   void audio.play().catch(() => {});
-}
-
-/** "mate" bila skakmat (permainan selesai), "check" bila skak biasa (permainan lanjut), null bila tidak skak. */
-function checkKind(fen: string): "check" | "mate" | null {
-  try {
-    const c = new Chess(fen);
-    return c.isCheckmate() ? "mate" : c.inCheck() ? "check" : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -97,7 +90,7 @@ export function useGameSounds({ fen, ply, started, resigned = false }: { fen: st
     }
     if (ply > p.ply) {
       const kind = checkKind(fen);
-      if (kind) playSound(kind); // skakmat hanya sekali "SKAK MAT", bukan "skak" lagi
+      if (kind) playSound(kind); // skakmat: hanya rekaman "Skakmat!", bukan "Skak!"
     }
   }, [fen, ply, started]);
 }
