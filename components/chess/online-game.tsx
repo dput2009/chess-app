@@ -68,6 +68,14 @@ const HEARTBEAT_MS = 5_000;
 const AWAY_WARN_MS = 20_000;
 const clockFmt = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
 
+/** Sinyal batal setelah `ms`. AbortSignal.timeout belum ada di Safari < 16 (iOS 15). */
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === "function") return AbortSignal.timeout(ms);
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
 type Optimistic = { basePly: number; fen: string; from: string; to: string } | null;
 
 export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, league = null, canModerate = false }: Props) {
@@ -108,7 +116,7 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
       .from("games")
       .select(GAME_COLUMNS)
       .eq("id", id)
-      .abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS))
+      .abortSignal(timeoutSignal(FETCH_TIMEOUT_MS))
       .maybeSingle();
     return (data as GameRow | null) ?? null;
   }, [id, supabase]);
@@ -132,7 +140,7 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
     type Brief = { ply: number; status: string; draw_offer_by: string | null };
     let data: Brief | null = null;
     if (playing) {
-      const res = await supabase.rpc("game_pulse", { p_game_id: id }).abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS));
+      const res = await supabase.rpc("game_pulse", { p_game_id: id }).abortSignal(timeoutSignal(FETCH_TIMEOUT_MS));
       const d = res.data as (Brief & { opp_seen_at: string | null }) | null;
       if (!res.error && d) {
         data = d;
@@ -143,7 +151,7 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
         .from("games")
         .select("ply, status, draw_offer_by")
         .eq("id", id)
-        .abortSignal(AbortSignal.timeout(FETCH_TIMEOUT_MS))
+        .abortSignal(timeoutSignal(FETCH_TIMEOUT_MS))
         .maybeSingle();
       data = res.data;
     }
