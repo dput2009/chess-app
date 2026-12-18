@@ -507,6 +507,10 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
       captured={material.captured[c]}
       advantage={c === "w" ? material.diff : -material.diff}
       active={game.status === "active" && turn === c}
+      notice={(() => {
+        const left = !isPlayer ? null : c === myColor ? myLeftMs : oppLeftMs;
+        return left === null ? undefined : <AwayCountdown ms={left} who={nameOf(c)} />;
+      })()}
       clock={
         <ChessClock
           ms={c === "w" ? clocks.whiteMs : clocks.blackMs}
@@ -964,6 +968,21 @@ function Watchers({ ids, players, me }: { ids: string[]; players: Record<string,
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Hitung mundur di kartu pemain yang terputus: sisa waktu sebelum ia kalah otomatis. */
+function AwayCountdown({ ms, who }: { ms: number; who: string }) {
+  return (
+    <div
+      role="timer"
+      aria-label={`${who} terputus, kalah otomatis dalam`}
+      title="Terputus dari server. Bila hitungan habis, pemain ini kalah otomatis."
+      className="shrink-0 rounded-lg border border-danger/60 bg-danger/10 px-2 py-1 text-center leading-tight"
+    >
+      <div className="text-[10px] font-medium uppercase tracking-wide text-danger">Terputus</div>
+      <div className="font-mono text-sm font-semibold tabular">{formatClock(ms)}</div>
     </div>
   );
 }
