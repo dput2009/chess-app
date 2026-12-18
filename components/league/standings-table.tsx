@@ -77,6 +77,8 @@ export function StandingsTable({ rows, players, fixtures, me }: Props) {
       </table>
       <p className="border-t border-line/60 px-4 py-3 text-xs text-muted">
         Menang 1 · remis ½ · kalah 0 (WO dihitung). Tiebreak: Sonneborn-Berger → pertemuan langsung → jumlah menang.
+        <br />
+        Remis kesepakatan mulai langkah ke-30. Posisi berulang 3× dan aturan 50 langkah = remis otomatis.
       </p>
     </div>
   );

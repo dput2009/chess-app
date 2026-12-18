@@ -39,6 +39,10 @@ export interface PlayerInfo {
 }
 
 /** Kontrol waktu liga (tantangan teman: lihat lib/time-control.ts). */
+/** Tawaran remis baru boleh mulai langkah ke-30 (aturan Sofia). Server: public.offer_draw. */
+export const DRAW_OFFER_MIN_MOVE = 30;
+export const DRAW_OFFER_MIN_PLY = (DRAW_OFFER_MIN_MOVE - 1) * 2;
+
 export const LEAGUE_TIME_CONTROLS = [
   { key: "3+2", label: "3 + 2", kind: "Blitz", base: 180_000, inc: 2_000 },
   { key: "5+3", label: "5 + 3", kind: "Blitz", base: 300_000, inc: 3_000 },
@@ -84,7 +88,7 @@ const ERRORS: Record<string, string> = {
   NOT_PLAYER: "Anda bukan pemain di game ini.",
   NOT_ACTIVE: "Game sudah tidak berjalan.",
   CANNOT_ABORT: "Game hanya bisa dibatalkan sebelum kedua pemain melangkah.",
-  CANNOT_OFFER_DRAW: "Remis bisa ditawarkan setelah kedua pemain melangkah.",
+  CANNOT_OFFER_DRAW: "Remis baru bisa ditawarkan mulai langkah ke-30.",
   CANNOT_REMATCH: "Rematch tidak tersedia untuk game ini.",
   NOT_YOUR_TURN: "Belum giliran Anda.",
   STALE_STATE: "Posisi sudah berubah. Papan diperbarui.",

@@ -16,10 +16,13 @@ import { createClient } from "@/lib/supabase/client";
 import { useOrigin } from "@/lib/use-origin";
 import { useAwayTime } from "@/lib/use-away-time";
 import { replayPgn } from "@/lib/chess/pgn";
+import { repetitionCount } from "@/lib/chess/repetition";
 import { materialInfo } from "@/lib/chess/material";
 import { clockState, formatClock, sideToMove } from "@/lib/chess/clock";
 import { describeOutcome } from "@/lib/chess/status";
 import {
+  DRAW_OFFER_MIN_MOVE,
+  DRAW_OFFER_MIN_PLY,
   GAME_COLUMNS,
   friendlyError,
   newerGame,
@@ -266,6 +269,7 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
       ? { from: history[shownPly - 1].from, to: history[shownPly - 1].to }
       : null;
   const material = materialInfo(new Chess(shownFen));
+  const repeated = game.status === "active" && isLiveView && !activeOptimistic ? repetitionCount(parsed.fens) : 0;
   useGameSounds({
     fen: activeOptimistic?.fen ?? game.fen,
     ply: game.ply + (activeOptimistic ? 1 : 0),
@@ -451,6 +455,11 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
             </span>
           </p>
         )}
+        {repeated === 2 && (
+          <p role="status" className="px-1 text-xs font-medium text-gold">
+            ⟳ Posisi ini sudah muncul 2× — bila terulang lagi, remis otomatis.
+          </p>
+        )}
         {isPlayer && game.status === "active" && (
           <p className="px-1 text-xs text-muted">
             Fair-play: lama aplikasi tidak aktif saat giliran Anda dicatat.
@@ -621,11 +630,16 @@ export function OnlineGame({ initial, renderedAt, me, players: initialPlayers, l
           {game.status === "active" && isPlayer && game.ply >= 2 && (
             <button
               type="button"
-              disabled={busy || iOfferedDraw}
+              disabled={busy || iOfferedDraw || game.ply < DRAW_OFFER_MIN_PLY}
               onClick={() => void rpc("offer_draw", { p_game_id: id })}
+              title={game.ply < DRAW_OFFER_MIN_PLY ? `Remis kesepakatan mulai langkah ke-${DRAW_OFFER_MIN_MOVE}` : undefined}
               className={btn}
             >
-              {iOfferedDraw ? "½ Remis ditawarkan" : "½ Tawarkan remis"}
+              {iOfferedDraw
+                ? "½ Remis ditawarkan"
+                : game.ply < DRAW_OFFER_MIN_PLY
+                  ? `½ Remis mulai langkah ${DRAW_OFFER_MIN_MOVE}`
+                  : "½ Tawarkan remis"}
             </button>
           )}
 
